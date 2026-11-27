@@ -1,0 +1,17 @@
+[Unit]
+Description=Sincronizador FR-SG-93
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/juandg/Proyectos/conflictos-interes
+EnvironmentFile=/home/juandg/Proyectos/conflictos-interes/.env
+ExecStart=/usr/bin/npm run start:sync
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

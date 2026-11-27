@@ -1,0 +1,299 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum HojaOrigen {
+  ADM_ACTIVOS
+  ADM_RETIRADOS
+  PASANTES_PRACTICANTES
+  F_VENTA_NOMINA
+  F_VENTA_RETIRADOS
+  OTROS_TERCEROS
+  IDENTIFICACION
+}
+
+enum EstadoDeclaracion {
+  VALIDA
+  PENDIENTE_REVISION
+}
+
+enum EstadoRevision {
+  PENDIENTE
+  RESUELTO
+  DESCARTADO
+}
+
+enum EstadoSincronizacion {
+  EN_CURSO
+  COMPLETADA
+  FALLIDA
+  ABORTADA
+}
+
+enum TipoRevision {
+  CEDULA_ANOMALA
+  NOMBRE_MULTIPLE_CEDULA
+  MISMO_NOMBRE_VARIAS_CEDULAS
+  DUPLICADO
+  DESPLAZAMIENTO_NO_RECUPERABLE
+  CRUCE_ENTRE_HOJAS
+  ACTIVO_Y_RETIRADO
+  FECHA_AMBIGUA
+  FECHA_INVALIDA
+  ANIO_INCONSISTENTE
+  FORMULA_EXTERNA
+  CAMPOS_INCOMPLETOS
+  DECLARACION_SIN_DECLARADO
+  DECLARADO_SIN_CONFLICTO
+  CARGO_SIN_CLASIFICAR
+  OTRO
+}
+
+enum RolUsuario {
+  ADMINISTRADOR
+}
+
+enum EventoAutenticacionTipo {
+  LOGIN_EXITOSO
+  LOGIN_FALLIDO
+  LOGOUT
+}
+
+model Usuario {
+  id            String     @id @default(cuid())
+  email         String     @unique
+  nombre        String
+  passwordHash  String
+  rol           RolUsuario @default(ADMINISTRADOR)
+  activo        Boolean    @default(true)
+  creadoEn      DateTime   @default(now())
+  actualizadoEn DateTime   @updatedAt
+
+  sesiones Sesion[]
+  eventos  EventoAutenticacion[]
+}
+
+model Sesion {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  usuarioId  String
+  usuario    Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  expiraEn   DateTime
+  creadoEn   DateTime  @default(now())
+  revocadaEn DateTime?
+
+  @@index([usuarioId])
+  @@index([expiraEn])
+}
+
+model EventoAutenticacion {
+  id        String                   @id @default(cuid())
+  tipo      EventoAutenticacionTipo
+  email     String
+  ip        String?
+  userAgent String?
+  detalle   String?
+  usuarioId String?
+  usuario   Usuario?                 @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  creadoEn  DateTime                 @default(now())
+
+  @@index([email, creadoEn])
+  @@index([tipo, creadoEn])
+}
+
+model Persona {
+  id                String       @id @default(cuid())
+  cedulaNormalizada String?
+  cedulaCruda       String?
+  nombres           String[]     @default([])
+  nombreCanonical   String?
+  cargoActual       String?
+  tipoPersona       String?
+  categoriaOrigen   HojaOrigen[] @default([])
+  estadoOrigen      String?
+  estadoOficial     String?
+  vistoEnUltimaSync Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  declaraciones Declaracion[]
+  revisiones    Revision[]
+  auditorias    Auditoria[]
+
+  @@index([cedulaNormalizada])
+  @@index([nombreCanonical])
+  @@index([vistoEnUltimaSync])
+}
+
+model Declaracion {
+  id        String  @id @default(cuid())
+  personaId String
+  persona   Persona @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  codigo             String?
+  hojaOrigen         HojaOrigen
+  filaOrigen         Int?
+  numeroCarpeta      String?
+  cedulaDeclarante   String?
+  nombreDeclarante   String?
+  cargoDeclarante    String?
+  proceso            String?
+  subproceso         String?
+  municipio          String?
+  fechaDeclaracion   DateTime?
+  anioDeclarado      Int?
+  relacionoConflicto String?
+  nombreDeclarado    String?
+  cedulaDeclarado    String?
+  cargoDeclarado     String?
+  tipoConflicto      String?
+  impedimento        String?
+  sitioVenta         String?
+  existeConflicto    String?
+  medicion           String?
+
+  claveNatural      String
+  hashContenido     String
+  ocurrencia        Int               @default(1)
+  varianteLayout    String?
+  estadoDeclaracion EstadoDeclaracion @default(VALIDA)
+  vistoEnUltimaSync Boolean           @default(true)
+
+  datosCrudos      Json
+  datosDeclaracion Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  versiones  VersionDeclaracion[]
+  revisiones Revision[]
+  auditorias Auditoria[]
+
+  @@unique([hojaOrigen, claveNatural, ocurrencia])
+  @@index([codigo])
+  @@index([personaId, fechaDeclaracion])
+  @@index([hojaOrigen, filaOrigen])
+  @@index([claveNatural, ocurrencia])
+  @@index([hashContenido])
+  @@index([estadoDeclaracion])
+  @@index([vistoEnUltimaSync])
+}
+
+model VersionDeclaracion {
+  id               String          @id @default(cuid())
+  declaracionId    String
+  declaracion      Declaracion     @relation(fields: [declaracionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  numeroVersion    Int
+  hashContenido    String
+  datosDeclaracion Json
+  motivo           String?
+  sincronizacionId String?
+  sincronizacion   Sincronizacion? @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  createdAt        DateTime        @default(now())
+
+  @@unique([declaracionId, numeroVersion])
+  @@index([hashContenido])
+  @@index([sincronizacionId])
+}
+
+model Revision {
+  id               String          @id @default(cuid())
+  claveRevision    String          @unique
+  tipoRevision     TipoRevision
+  estado           EstadoRevision  @default(PENDIENTE)
+  hojaOrigen       HojaOrigen?
+  filaOrigen       Int?
+  cedulaDetectada  String?
+  codigoDetectado  String?
+  personaId        String?
+  persona          Persona?        @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  declaracionId    String?
+  declaracion      Declaracion?    @relation(fields: [declaracionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sincronizacionId String?
+  sincronizacion   Sincronizacion? @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  motivo            String
+  datosCrudos       Json
+  datosNormalizados Json?
+  resolucion        String?
+  resueltoPor       String?
+  resueltoEn        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([estado, tipoRevision])
+  @@index([personaId])
+  @@index([declaracionId])
+  @@index([sincronizacionId])
+}
+
+model Sincronizacion {
+  id                   String               @id @default(cuid())
+  archivoRuta          String
+  archivoHash          String
+  archivoTamano        BigInt?
+  archivoMtime         DateTime?
+  estado               EstadoSincronizacion @default(EN_CURSO)
+  inicio               DateTime             @default(now())
+  fin                  DateTime?
+  filasLeidas          Int                  @default(0)
+  filasInsertadas      Int                  @default(0)
+  filasActualizadas    Int                  @default(0)
+  filasVersionadas     Int                  @default(0)
+  duplicadosDetectados Int                  @default(0)
+  revisionesCreadas    Int                  @default(0)
+  mensaje              String?
+
+  errores    ErrorSincronizacion[]
+  revisiones Revision[]
+  versiones  VersionDeclaracion[]
+  auditorias Auditoria[]
+
+  @@index([inicio])
+  @@index([estado])
+}
+
+model ErrorSincronizacion {
+  id               String         @id @default(cuid())
+  sincronizacionId String
+  sincronizacion   Sincronizacion @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  hojaOrigen       HojaOrigen?
+  filaOrigen       Int?
+  codigoError      String
+  mensaje          String
+  datosCrudos      Json?
+  createdAt        DateTime       @default(now())
+
+  @@index([sincronizacionId])
+  @@index([codigoError])
+}
+
+model Auditoria {
+  id               String          @id @default(cuid())
+  sincronizacionId String?
+  sincronizacion   Sincronizacion? @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  personaId        String?
+  persona          Persona?        @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  declaracionId    String?
+  declaracion      Declaracion?    @relation(fields: [declaracionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  entidad    String
+  entidadId  String
+  accion     String
+  valorCrudo Json?
+  valorFinal Json?
+  razon      String?
+  usuario    String?
+  createdAt  DateTime @default(now())
+
+  @@index([entidad, entidadId])
+  @@index([sincronizacionId])
+  @@index([personaId])
+  @@index([declaracionId])
+}

@@ -1,0 +1,100 @@
+import type {
+  DeclaracionDetalle,
+  EstadoDeclaracion,
+  EstadoRevision,
+  HistorialItem,
+  HojaOrigen,
+  LoginRequest,
+  PersonaDetalle,
+  RevisionDetalle,
+  SincronizacionDetalle,
+  TipoRevision,
+  UsuarioAutenticado,
+  VersionDeclaracionDetalle,
+} from '@conflictos/shared';
+
+interface Health {
+  status: string;
+  timestamp: string;
+}
+
+function construirQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(params)) {
+    if (valor === undefined || valor === '' || (valor === 0 && clave === 'skip')) continue;
+    search.set(clave, String(valor));
+  }
+  const texto = search.toString();
+  return texto ? `?${texto}` : '';
+}
+
+async function request<T>(ruta: string, init?: RequestInit): Promise<T> {
+  const respuesta = await fetch(`/api${ruta}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!respuesta.ok) {
+    let mensaje = `Error ${respuesta.status} en ${ruta}`;
+    try {
+      const cuerpo = (await respuesta.json()) as { message?: string };
+      if (cuerpo.message) mensaje = cuerpo.message;
+    } catch {
+      mensaje = `${mensaje}: ${await respuesta.text()}`;
+    }
+    throw new Error(mensaje);
+  }
+  return (await respuesta.json()) as T;
+}
+
+export const api = {
+  health: () => request<Health>('/health'),
+  auth: {
+    login: (dto: LoginRequest) =>
+      request<UsuarioAutenticado>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify(dto),
+      }),
+    logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
+    me: () => request<UsuarioAutenticado>('/auth/me'),
+  },
+  personas: (params: { skip?: number; take?: number; q?: string } = {}) =>
+    request<PersonaDetalle[]>(`/personas${construirQuery(params)}`),
+  persona: (id: string) => request<PersonaDetalle>(`/personas/${encodeURIComponent(id)}`),
+  declaraciones: (params: {
+    skip?: number;
+    take?: number;
+    personaId?: string;
+    hojaOrigen?: HojaOrigen;
+    estado?: EstadoDeclaracion;
+  } = {}) => request<DeclaracionDetalle[]>(`/declaraciones${construirQuery(params)}`),
+  declaracion: (id: string) =>
+    request<DeclaracionDetalle>(`/declaraciones/${encodeURIComponent(id)}`),
+  versionesDeclaracion: (id: string) =>
+    request<VersionDeclaracionDetalle[]>(`/declaraciones/${encodeURIComponent(id)}/versiones`),
+  historial: (personaId: string) =>
+    request<HistorialItem[]>(`/declaraciones/persona/${encodeURIComponent(personaId)}/historial`),
+  revisiones: (params: {
+    skip?: number;
+    take?: number;
+    estado?: EstadoRevision;
+    tipo?: TipoRevision;
+  } = {}) => request<RevisionDetalle[]>(`/revisiones${construirQuery(params)}`),
+  revision: (id: string) => request<RevisionDetalle>(`/revisiones/${encodeURIComponent(id)}`),
+  resolverRevision: (
+    id: string,
+    dto: { estado: EstadoRevision; resolucion?: string; resueltoPor?: string },
+  ) =>
+    request<RevisionDetalle>(`/revisiones/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(dto),
+    }),
+  sincronizaciones: (take = 20) => request<SincronizacionDetalle[]>(`/sincronizaciones?take=${take}`),
+  ultimaSincronizacion: () =>
+    request<SincronizacionDetalle | null>('/sincronizaciones/ultima'),
+};
+
+export type { Health };
