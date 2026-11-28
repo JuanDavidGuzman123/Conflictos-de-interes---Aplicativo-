@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
-import type { EstadoSincronizacion, SincronizacionDetalle } from '@conflictos/shared';
+import { AlertCircle, Play, RefreshCw, RotateCcw } from 'lucide-react';
+import type {
+  ComparativaSincronizacion,
+  EstadoSincronizacion,
+  SincronizacionDetalle,
+} from '@conflictos/shared';
 import { api } from '../api';
 import {
   Badge,
@@ -25,15 +29,18 @@ export function Sincronizacion() {
   const [seleccionada, setSeleccionada] = useState<SincronizacionDetalle | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
+  const [comparativa, setComparativa] = useState<ComparativaSincronizacion | null>(null);
+  const [ejecutando, setEjecutando] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
     let activo = true;
-    api
-      .sincronizaciones(20)
-      .then((valor) => {
+    Promise.all([api.sincronizaciones(20), api.comparativaSincronizacion()])
+      .then(([valor, comparacion]) => {
         if (activo) {
           setSincronizaciones(valor);
           setSeleccionada(valor[0] ?? null);
+          setComparativa(comparacion);
         }
       })
       .catch((razon: unknown) => {
@@ -50,10 +57,95 @@ export function Sincronizacion() {
     setRecarga((valor) => valor + 1);
   }
 
+  async function ejecutar() {
+    setEjecutando(true);
+    setAviso(null);
+    setError(null);
+    try {
+      const respuesta = await api.ejecutarSincronizacion();
+      setAviso(respuesta.mensaje);
+      window.setTimeout(recargar, 1500);
+      window.setTimeout(recargar, 6000);
+    } catch (razon: unknown) {
+      setError(razon instanceof Error ? razon.message : String(razon));
+    } finally {
+      setEjecutando(false);
+    }
+  }
+
+  async function reintentar(id: string) {
+    setEjecutando(true);
+    setAviso(null);
+    setError(null);
+    try {
+      const respuesta = await api.reintentarSincronizacion(id);
+      setAviso(respuesta.mensaje);
+      window.setTimeout(recargar, 1500);
+      window.setTimeout(recargar, 6000);
+    } catch (razon: unknown) {
+      setError(razon instanceof Error ? razon.message : String(razon));
+    } finally {
+      setEjecutando(false);
+    }
+  }
+
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-      <Panel
-        titulo="Sincronizaciones"
+    <div className="space-y-6">
+      {aviso ? (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+          {aviso}
+        </div>
+      ) : null}
+      {comparativa ? (
+        <Panel
+          titulo="Comparativa de la última ejecución"
+          descripcion="Diferencias frente a la ejecución anterior inmediata."
+          acciones={
+            <button
+              type="button"
+              onClick={() => void ejecutar()}
+              disabled={ejecutando}
+              className="btn-primary"
+            >
+              {ejecutando ? (
+                <RefreshCw className="animate-spin" size={16} />
+              ) : (
+                <Play size={16} />
+              )}
+              {ejecutando ? 'Iniciando…' : 'Ejecutar ahora'}
+            </button>
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {comparativa.diferencias.map((diferencia) => (
+              <div
+                key={diferencia.campo}
+                className="rounded-xl border border-stone-100 bg-stone-50/60 p-3"
+              >
+                <p className="text-xs text-stone-500">{diferencia.etiqueta}</p>
+                <p className="mt-1 text-xl font-semibold text-stone-900">
+                  {formatearNumero(diferencia.actual)}
+                </p>
+                <p
+                  className={`mt-1 text-xs ${
+                    diferencia.delta > 0
+                      ? 'text-emerald-700'
+                      : diferencia.delta < 0
+                        ? 'text-red-600'
+                        : 'text-stone-400'
+                  }`}
+                >
+                  {diferencia.delta > 0 ? '+' : ''}
+                  {formatearNumero(diferencia.delta)} vs. anterior
+                </p>
+              </div>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+        <Panel
+          titulo="Sincronizaciones"
         descripcion={`Historial de ejecuciones del worker sobre el Excel fuente.${
           sincronizaciones ? ` ${formatearNumero(sincronizaciones.length)} ejecuciones cargadas.` : ''
         }`}
@@ -67,9 +159,11 @@ export function Sincronizacion() {
         <EstadoCarga error={error} cargando={sincronizaciones === null && !error} />
         {sincronizaciones ? (
           <Tabla>
-            <Cabecera columnas={['Inicio', 'Fin', 'Estado', 'Filas', 'Revisiones', 'Errores']} />
+            <Cabecera
+              columnas={['Inicio', 'Fin', 'Estado', 'Filas', 'Revisiones', 'Errores', '']}
+            />
             {sincronizaciones.length === 0 ? (
-              <FilaVacia columnas={6} mensaje="Todavía no hay sincronizaciones registradas." />
+              <FilaVacia columnas={7} mensaje="Todavía no hay sincronizaciones registradas." />
             ) : (
               <tbody>
                 {sincronizaciones.map((sincronizacion) => (
@@ -103,6 +197,24 @@ export function Sincronizacion() {
                     </td>
                     <td className="px-3 py-3">
                       {formatearNumero(sincronizacion.errores?.length ?? 0)}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      {sincronizacion.estado === 'FALLIDA' ||
+                      sincronizacion.estado === 'ABORTADA' ? (
+                        <button
+                          type="button"
+                          onClick={(evento) => {
+                            evento.stopPropagation();
+                            void reintentar(sincronizacion.id);
+                          }}
+                          disabled={ejecutando}
+                          title="Reintentar sincronización"
+                          aria-label="Reintentar sincronización"
+                          className="rounded-lg p-1.5 text-amber-600 transition hover:bg-amber-50 hover:text-amber-800 disabled:opacity-50"
+                        >
+                          <RotateCcw size={15} />
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -190,7 +302,8 @@ export function Sincronizacion() {
         ) : (
           <p className="py-8 text-center text-sm text-stone-500">Selecciona una sincronización.</p>
         )}
-      </Panel>
+        </Panel>
+      </div>
     </div>
   );
 }

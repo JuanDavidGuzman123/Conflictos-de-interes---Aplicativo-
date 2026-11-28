@@ -1,11 +1,17 @@
 import type {
+  CalidadResumen,
+  ComparativaSincronizacion,
   DeclaracionDetalle,
   EstadoDeclaracion,
   EstadoRevision,
+  FiltroEstadoPersona,
   HistorialItem,
+  HistorialRevisionDetalle,
   HojaOrigen,
   LoginRequest,
+  OrdenPersonas,
   PersonaDetalle,
+  PrioridadRevision,
   RevisionDetalle,
   SincronizacionDetalle,
   TipoRevision,
@@ -61,8 +67,16 @@ export const api = {
     logout: () => request<{ ok: boolean }>('/auth/logout', { method: 'POST' }),
     me: () => request<UsuarioAutenticado>('/auth/me'),
   },
-  personas: (params: { skip?: number; take?: number; q?: string } = {}) =>
-    request<PersonaDetalle[]>(`/personas${construirQuery(params)}`),
+  personas: (
+    params: {
+      skip?: number;
+      take?: number;
+      q?: string;
+      categoria?: HojaOrigen;
+      estado?: FiltroEstadoPersona;
+      orden?: OrdenPersonas;
+    } = {},
+  ) => request<PersonaDetalle[]>(`/personas${construirQuery(params)}`),
   persona: (id: string) => request<PersonaDetalle>(`/personas/${encodeURIComponent(id)}`),
   declaraciones: (params: {
     skip?: number;
@@ -82,19 +96,53 @@ export const api = {
     take?: number;
     estado?: EstadoRevision;
     tipo?: TipoRevision;
+    prioridad?: PrioridadRevision;
+    asignado?: string;
   } = {}) => request<RevisionDetalle[]>(`/revisiones${construirQuery(params)}`),
   revision: (id: string) => request<RevisionDetalle>(`/revisiones/${encodeURIComponent(id)}`),
+  historialRevision: (id: string) =>
+    request<HistorialRevisionDetalle[]>(`/revisiones/${encodeURIComponent(id)}/historial`),
   resolverRevision: (
     id: string,
-    dto: { estado: EstadoRevision; resolucion?: string; resueltoPor?: string },
+    dto: {
+      estado?: EstadoRevision;
+      resolucion?: string;
+      resueltoPor?: string;
+      prioridad?: PrioridadRevision;
+      asignadoA?: string | null;
+    },
   ) =>
     request<RevisionDetalle>(`/revisiones/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify(dto),
     }),
+  accionMasivaRevisiones: (dto: {
+    ids: string[];
+    estado: EstadoRevision;
+    resolucion?: string;
+    resueltoPor?: string;
+    prioridad?: PrioridadRevision;
+    asignadoA?: string | null;
+  }) =>
+    request<{ actualizadas: number }>('/revisiones/accion-masiva', {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    }),
   sincronizaciones: (take = 20) => request<SincronizacionDetalle[]>(`/sincronizaciones?take=${take}`),
   ultimaSincronizacion: () =>
     request<SincronizacionDetalle | null>('/sincronizaciones/ultima'),
+  comparativaSincronizacion: () =>
+    request<ComparativaSincronizacion>('/sincronizaciones/comparativa'),
+  ejecutarSincronizacion: () =>
+    request<{ iniciada: boolean; mensaje: string }>('/sincronizaciones/ejecutar', {
+      method: 'POST',
+    }),
+  reintentarSincronizacion: (id: string) =>
+    request<{ iniciada: boolean; mensaje: string }>(
+      `/sincronizaciones/${encodeURIComponent(id)}/reintentar`,
+      { method: 'POST' },
+    ),
+  calidad: () => request<CalidadResumen>('/calidad'),
 };
 
 export type { Health };

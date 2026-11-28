@@ -56,7 +56,12 @@ export class DeclaracionesService {
       select: {
         id: true,
         fechaDeclaracion: true,
+        nombreDeclarante: true,
+        cedulaDeclarante: true,
         cargoDeclarante: true,
+        nombreDeclarado: true,
+        tipoConflicto: true,
+        cargoDeclarado: true,
         proceso: true,
         subproceso: true,
         municipio: true,
@@ -70,7 +75,12 @@ export class DeclaracionesService {
         item: {
           id: string;
           fechaDeclaracion: Date | null;
+          nombreDeclarante: string | null;
+          cedulaDeclarante: string | null;
           cargoDeclarante: string | null;
+          nombreDeclarado: string | null;
+          tipoConflicto: string | null;
+          cargoDeclarado: string | null;
           proceso: string | null;
           subproceso: string | null;
           municipio: string | null;

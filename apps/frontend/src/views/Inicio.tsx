@@ -11,7 +11,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { Panel } from '../components/ui';
 
-type VistaAcceso = 'personas' | 'declaraciones' | 'revisiones' | 'sincronizacion';
+type VistaAcceso = 'personas' | 'revisiones' | 'sincronizacion' | 'calidad';
 
 interface Acceso {
   vista: VistaAcceso;
@@ -30,13 +30,6 @@ const ACCESOS: Acceso[] = [
     iconoClase: 'bg-emerald-50 text-emerald-700',
   },
   {
-    vista: 'declaraciones',
-    etiqueta: 'Declaraciones',
-    descripcion: 'Filas persistentes, estados e historial de versiones.',
-    icono: FileSpreadsheet,
-    iconoClase: 'bg-lime-50 text-lime-700',
-  },
-  {
     vista: 'revisiones',
     etiqueta: 'Bandeja de revisión',
     descripcion: 'Casos ambiguos detectados durante la sincronización.',
@@ -49,6 +42,13 @@ const ACCESOS: Acceso[] = [
     descripcion: 'Ejecuciones del worker, hash del archivo y errores.',
     icono: RefreshCw,
     iconoClase: 'bg-teal-50 text-teal-700',
+  },
+  {
+    vista: 'calidad',
+    etiqueta: 'Calidad de datos',
+    descripcion: 'Duplicados, campos incompletos y cobertura por hoja.',
+    icono: ShieldCheck,
+    iconoClase: 'bg-emerald-50 text-emerald-700',
   },
 ];
 
@@ -73,7 +73,7 @@ export function Inicio({
                 Inicio, {nombre}
               </h2>
               <p className="mt-3 text-sm leading-6 text-stone-600 sm:text-base">
-                Consulta fichas consolidadas, explora declaraciones y atiende la cola de revisión.
+                Consulta fichas consolidadas con sus declaraciones y atiende la cola de revisión.
                 La matriz oficial se lee sin modificarse y cada dato conserva su origen.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
@@ -96,7 +96,7 @@ export function Inicio({
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {ACCESOS.map((acceso) => {
           const Icono = acceso.icono;
           return (

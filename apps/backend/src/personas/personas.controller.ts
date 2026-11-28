@@ -1,4 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
+import type { FiltroEstadoPersona, HojaOrigen, OrdenPersonas } from '@conflictos/shared';
 import { PersonasService } from './personas.service';
 
 @Controller('personas')
@@ -10,8 +11,23 @@ export class PersonasController {
     @Query('skip') skip?: string,
     @Query('take') take?: string,
     @Query('q') q?: string,
+    @Query('categoria') categoria?: HojaOrigen,
+    @Query('estado') estado?: FiltroEstadoPersona,
+    @Query('orden') orden?: OrdenPersonas,
   ) {
-    return this.service.findMany(Number(skip ?? 0), Number(take ?? 50), q);
+    const estadoValido = estado === 'VIGENTE' || estado === 'HISTORICO' ? estado : undefined;
+    const ordenValido =
+      orden === 'RELEVANCIA' || orden === 'RECIENTE' || orden === 'NOMBRE' || orden === 'CEDULA'
+        ? orden
+        : 'RELEVANCIA';
+    return this.service.findMany(
+      Number(skip ?? 0),
+      Number(take ?? 50),
+      q,
+      categoria,
+      estadoValido,
+      ordenValido,
+    );
   }
 
   @Get('cedula/:cedula')

@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Search, X } from 'lucide-react';
-import type { CoincidenciaPersona, PersonaDetalle } from '@conflictos/shared';
+import { HOJAS_PERSONAS, ORDENES_PERSONAS } from '@conflictos/shared';
+import type {
+  CoincidenciaPersona,
+  FiltroEstadoPersona,
+  HojaOrigen,
+  OrdenPersonas,
+  PersonaDetalle,
+} from '@conflictos/shared';
 import { api } from '../api';
 import {
   Badge,
@@ -17,6 +24,13 @@ import {
 } from '../components/ui';
 
 const TAKE = 50;
+
+const ETIQUETAS_ORDEN: Record<OrdenPersonas, string> = {
+  RELEVANCIA: 'Relevancia',
+  RECIENTE: 'Más recientes',
+  NOMBRE: 'Nombre A–Z',
+  CEDULA: 'Cédula',
+};
 
 const ETIQUETAS_COINCIDENCIA: Record<CoincidenciaPersona, string> = {
   CEDULA: 'Cédula exacta',
@@ -38,6 +52,9 @@ const TONOS_COINCIDENCIA: Record<
 export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => void }) {
   const [texto, setTexto] = useState('');
   const [consulta, setConsulta] = useState('');
+  const [categoria, setCategoria] = useState<HojaOrigen | ''>('');
+  const [estado, setEstado] = useState<FiltroEstadoPersona | ''>('');
+  const [orden, setOrden] = useState<OrdenPersonas>('RELEVANCIA');
   const [personas, setPersonas] = useState<PersonaDetalle[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hayMas, setHayMas] = useState(false);
@@ -54,7 +71,13 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
     setError(null);
     setHayMas(false);
     api
-      .personas({ take: TAKE, q: consulta || undefined })
+      .personas({
+        take: TAKE,
+        q: consulta || undefined,
+        categoria: categoria || undefined,
+        estado: estado || undefined,
+        orden,
+      })
       .then((valor) => {
         if (activo) {
           setPersonas(valor);
@@ -67,7 +90,7 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
     return () => {
       activo = false;
     };
-  }, [consulta]);
+  }, [consulta, categoria, estado, orden]);
 
   async function cargarMas() {
     if (!personas || cargandoMas) return;
@@ -78,6 +101,9 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
         skip: personas.length,
         take: TAKE,
         q: consulta || undefined,
+        categoria: categoria || undefined,
+        estado: estado || undefined,
+        orden,
       });
       setPersonas((anteriores) => [...(anteriores ?? []), ...valor]);
       setHayMas(valor.length === TAKE);
@@ -117,6 +143,43 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
               </button>
             ) : null}
           </label>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <select
+              value={categoria}
+              onChange={(evento) => setCategoria(evento.target.value as HojaOrigen | '')}
+              aria-label="Filtrar por categoría"
+              className="field w-full"
+            >
+              <option value="">Todas las categorías</option>
+              {HOJAS_PERSONAS.map((hoja) => (
+                <option key={hoja} value={hoja}>
+                  {hojaLabel(hoja)}
+                </option>
+              ))}
+            </select>
+            <select
+              value={estado}
+              onChange={(evento) => setEstado(evento.target.value as FiltroEstadoPersona | '')}
+              aria-label="Filtrar por estado"
+              className="field w-full"
+            >
+              <option value="">Todos los estados</option>
+              <option value="VIGENTE">Vigentes</option>
+              <option value="HISTORICO">Históricos</option>
+            </select>
+            <select
+              value={orden}
+              onChange={(evento) => setOrden(evento.target.value as OrdenPersonas)}
+              aria-label="Ordenar personas"
+              className="field w-full"
+            >
+              {ORDENES_PERSONAS.map((valor) => (
+                <option key={valor} value={valor}>
+                  {ETIQUETAS_ORDEN[valor]}
+                </option>
+              ))}
+            </select>
+          </div>
           <p className="mt-2 text-xs text-stone-500">
             {personas
               ? `${formatearNumero(personas.length)} resultados${hayMas ? ' · hay más para cargar' : ''}`

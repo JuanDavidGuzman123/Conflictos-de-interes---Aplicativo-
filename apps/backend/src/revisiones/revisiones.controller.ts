@@ -1,6 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
-import { RevisionesService, ResolverRevisionDto } from './revisiones.service';
-import { EstadoRevision, TipoRevision } from '@conflictos/shared';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  ActualizarRevisionDto,
+  ResolverMasivoDto,
+  RevisionesService,
+} from './revisiones.service';
+import {
+  EstadoRevision,
+  PrioridadRevision,
+  TipoRevision,
+} from '@conflictos/shared';
 
 @Controller('revisiones')
 export class RevisionesController {
@@ -12,8 +20,27 @@ export class RevisionesController {
     @Query('take') take?: string,
     @Query('estado') estado?: EstadoRevision,
     @Query('tipo') tipo?: TipoRevision,
+    @Query('prioridad') prioridad?: PrioridadRevision,
+    @Query('asignado') asignado?: string,
   ) {
-    return this.service.findMany(Number(skip ?? 0), Number(take ?? 50), estado, tipo);
+    return this.service.findMany(
+      Number(skip ?? 0),
+      Number(take ?? 50),
+      estado,
+      tipo,
+      prioridad,
+      asignado,
+    );
+  }
+
+  @Post('accion-masiva')
+  accionMasiva(@Body() dto: ResolverMasivoDto) {
+    return this.service.resolverMasivo(dto);
+  }
+
+  @Get(':id/historial')
+  historial(@Param('id') id: string) {
+    return this.service.historial(id);
   }
 
   @Get(':id')
@@ -22,7 +49,7 @@ export class RevisionesController {
   }
 
   @Patch(':id')
-  resolver(@Param('id') id: string, @Body() dto: ResolverRevisionDto) {
-    return this.service.resolver(id, dto);
+  actualizar(@Param('id') id: string, @Body() dto: ActualizarRevisionDto) {
+    return this.service.actualizar(id, dto);
   }
 }

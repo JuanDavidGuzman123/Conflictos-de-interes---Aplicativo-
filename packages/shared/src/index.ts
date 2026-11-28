@@ -11,6 +11,8 @@ export type EstadoDeclaracion = 'VALIDA' | 'PENDIENTE_REVISION';
 
 export type EstadoRevision = 'PENDIENTE' | 'RESUELTO' | 'DESCARTADO';
 
+export type PrioridadRevision = 'BAJA' | 'MEDIA' | 'ALTA';
+
 export type TipoRevision =
   | 'CEDULA_ANOMALA'
   | 'NOMBRE_MULTIPLE_CEDULA'
@@ -35,6 +37,8 @@ export const ESTADOS_REVISION: readonly EstadoRevision[] = [
   'DESCARTADO',
 ];
 
+export const PRIORIDADES_REVISION: readonly PrioridadRevision[] = ['BAJA', 'MEDIA', 'ALTA'];
+
 export const TIPOS_REVISION: readonly TipoRevision[] = [
   'CEDULA_ANOMALA',
   'NOMBRE_MULTIPLE_CEDULA',
@@ -58,11 +62,27 @@ export function esEstadoRevision(valor: unknown): valor is EstadoRevision {
   return typeof valor === 'string' && ESTADOS_REVISION.includes(valor as EstadoRevision);
 }
 
+export function esPrioridadRevision(valor: unknown): valor is PrioridadRevision {
+  return typeof valor === 'string' && PRIORIDADES_REVISION.includes(valor as PrioridadRevision);
+}
+
 export function esTipoRevision(valor: unknown): valor is TipoRevision {
   return typeof valor === 'string' && TIPOS_REVISION.includes(valor as TipoRevision);
 }
 
 export type EstadoSincronizacion = 'EN_CURSO' | 'COMPLETADA' | 'FALLIDA' | 'ABORTADA';
+
+export type FiltroEstadoPersona = 'VIGENTE' | 'HISTORICO';
+
+export type OrdenPersonas = 'RELEVANCIA' | 'RECIENTE' | 'NOMBRE' | 'CEDULA';
+
+export const ORDENES_PERSONAS: readonly OrdenPersonas[] = [
+  'RELEVANCIA',
+  'RECIENTE',
+  'NOMBRE',
+  'CEDULA',
+] as const;
+
 
 export type RolUsuario = 'ADMINISTRADOR';
 
@@ -109,6 +129,8 @@ export interface RevisionResumen {
   id: string;
   tipoRevision: string;
   estado: EstadoRevision;
+  prioridad: PrioridadRevision;
+  asignadoA: string | null;
   hojaOrigen: HojaOrigen | null;
   filaOrigen: number | null;
   motivo: string;
@@ -185,6 +207,8 @@ export interface RevisionDetalle {
   id: string;
   tipoRevision: TipoRevision;
   estado: EstadoRevision;
+  prioridad: PrioridadRevision;
+  asignadoA: string | null;
   hojaOrigen: HojaOrigen | null;
   filaOrigen: number | null;
   cedulaDetectada: string | null;
@@ -200,6 +224,14 @@ export interface RevisionDetalle {
   resueltoEn: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface HistorialRevisionDetalle {
+  id: string;
+  accion: string;
+  razon: string | null;
+  usuario: string | null;
+  createdAt: string;
 }
 
 export interface ErrorSincronizacionDetalle {
@@ -231,10 +263,27 @@ export interface SincronizacionDetalle {
   errores?: ErrorSincronizacionDetalle[];
 }
 
+export interface ComparativaSincronizacion {
+  actual: SincronizacionDetalle | null;
+  anterior: SincronizacionDetalle | null;
+  diferencias: Array<{
+    campo: string;
+    etiqueta: string;
+    actual: number;
+    anterior: number;
+    delta: number;
+  }>;
+}
+
 export interface HistorialItem {
   id: string;
   fechaDeclaracion: string | null;
+  nombreDeclarante: string | null;
+  cedulaDeclarante: string | null;
   cargoDeclarante: string | null;
+  nombreDeclarado: string | null;
+  tipoConflicto: string | null;
+  cargoDeclarado: string | null;
   proceso: string | null;
   subproceso: string | null;
   municipio: string | null;
@@ -242,6 +291,26 @@ export interface HistorialItem {
   estadoDeclaracion: EstadoDeclaracion;
   posicion: number;
   esDerivado: boolean;
+}
+
+export interface CalidadResumen {
+  generadoEn: string;
+  totales: {
+    personas: number;
+    declaraciones: number;
+    revisionesPendientes: number;
+    versiones: number;
+  };
+  alertas: {
+    cedulasDuplicadas: number;
+    nombresDuplicados: number;
+    declaracionesIncompletas: number;
+    declaracionesSinRelacion: number;
+  };
+  duplicadosCedula: Array<{ cedula: string; total: number }>;
+  duplicadosNombre: Array<{ nombre: string; total: number }>;
+  coberturaPorHoja: Array<{ hoja: HojaOrigen; total: number }>;
+  revisionesPorTipo: Array<{ tipo: TipoRevision; total: number }>;
 }
 
 export const HOJAS_PERSONAS: readonly HojaOrigen[] = [

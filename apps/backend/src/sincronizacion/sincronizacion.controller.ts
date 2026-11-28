@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { SincronizacionService } from './sincronizacion.service';
 
 @Controller('sincronizaciones')
@@ -13,6 +13,21 @@ export class SincronizacionController {
   @Get('ultima')
   ultima() {
     return this.service.ultima();
+  }
+
+  @Get('comparativa')
+  comparativa() {
+    return this.service.comparativa();
+  }
+
+  @Post('ejecutar')
+  ejecutar() {
+    return this.service.ejecutar();
+  }
+
+  @Post(':id/reintentar')
+  reintentar(@Param('id') id: string) {
+    return this.service.reintentar(id);
   }
 
   @Get(':id')

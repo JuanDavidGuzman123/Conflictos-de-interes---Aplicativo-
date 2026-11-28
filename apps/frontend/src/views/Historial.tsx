@@ -1,6 +1,13 @@
-import { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowLeft, CalendarClock, CheckCircle2, ListOrdered } from 'lucide-react';
-import type { HistorialItem } from '@conflictos/shared';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CalendarClock,
+  CheckCircle2,
+  Filter,
+  ListOrdered,
+  X,
+} from 'lucide-react';
+import type { EstadoDeclaracion, HistorialItem } from '@conflictos/shared';
 import { api } from '../api';
 import {
   Badge,
@@ -13,15 +20,14 @@ import {
   textoOGuion,
 } from '../components/ui';
 
-export function Historial({
-  personaId,
-  onVolver,
-}: {
-  personaId: string;
-  onVolver: () => void;
-}) {
+export function Historial({ personaId }: { personaId: string }) {
   const [historial, setHistorial] = useState<HistorialItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [relacion, setRelacion] = useState('');
+  const [estado, setEstado] = useState<EstadoDeclaracion | ''>('');
+  const [texto, setTexto] = useState('');
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
 
   useEffect(() => {
     let activo = true;
@@ -40,20 +46,40 @@ export function Historial({
     };
   }, [personaId]);
 
+  const relaciones = useMemo(
+    () =>
+      Array.from(new Set((historial ?? []).map((item) => item.tipoConflicto).filter(Boolean))).sort(
+        (a, b) => (a ?? '').localeCompare(b ?? '', 'es'),
+      ),
+    [historial],
+  );
+  const historialFiltrado = useMemo(() => {
+    let lista = historial ?? [];
+    const termino = texto.trim().toLowerCase();
+    if (relacion) lista = lista.filter((item) => item.tipoConflicto === relacion);
+    if (estado) lista = lista.filter((item) => item.estadoDeclaracion === estado);
+    if (termino) {
+      lista = lista.filter((item) =>
+        `${item.nombreDeclarante ?? ''} ${item.cedulaDeclarante ?? ''} ${item.nombreDeclarado ?? ''} ${item.cargoDeclarado ?? ''} ${item.proceso ?? ''}`
+          .toLowerCase()
+          .includes(termino),
+      );
+    }
+    if (desde) {
+      lista = lista.filter((item) => (item.fechaDeclaracion ?? '').slice(0, 10) >= desde);
+    }
+    if (hasta) {
+      lista = lista.filter((item) => (item.fechaDeclaracion ?? '').slice(0, 10) <= hasta);
+    }
+    return lista;
+  }, [historial, relacion, estado, texto, desde, hasta]);
+
   const validas = historial?.filter((item) => item.estadoDeclaracion === 'VALIDA').length ?? 0;
   const pendientes =
     historial?.filter((item) => item.estadoDeclaracion === 'PENDIENTE_REVISION').length ?? 0;
 
   return (
     <div className="space-y-6">
-      <button
-        type="button"
-        onClick={onVolver}
-        className="inline-flex items-center gap-2 text-sm font-medium text-stone-600 transition hover:text-emerald-700"
-      >
-        <ArrowLeft size={16} /> Volver a la ficha
-      </button>
-
       {historial ? (
         <section className="grid gap-4 sm:grid-cols-3">
           <StatCard
@@ -81,18 +107,82 @@ export function Historial({
       ) : null}
 
       <Panel
-        titulo="Historial derivado"
-        descripcion="Línea de tiempo construida a partir de las declaraciones persistentes; no inventa fechas de ingreso o retiro."
+        titulo="Historial de declaraciones"
+        descripcion={`${historialFiltrado.length} de ${historial?.length ?? 0} registros visibles.`}
+        acciones={
+          <div className="grid w-full gap-2 sm:w-auto sm:grid-cols-2 lg:grid-cols-3 xl:w-[36rem]">
+            <label className="relative sm:col-span-2 lg:col-span-3">
+              <Filter
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"
+                size={15}
+              />
+              <input
+                value={texto}
+                onChange={(evento) => setTexto(evento.target.value)}
+                placeholder="Declarante, declarado, proceso…"
+                aria-label="Filtrar historial"
+                className="field pl-9 pr-9"
+              />
+              {texto ? (
+                <button
+                  type="button"
+                  onClick={() => setTexto('')}
+                  aria-label="Limpiar filtro"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-600"
+                >
+                  <X size={14} />
+                </button>
+              ) : null}
+            </label>
+            <select
+              value={relacion}
+              onChange={(evento) => setRelacion(evento.target.value)}
+              aria-label="Filtrar por relación"
+              className="field"
+            >
+              <option value="">Todas las relaciones</option>
+              {relaciones.map((valor) => (
+                <option key={valor} value={valor ?? ''}>
+                  {valor}
+                </option>
+              ))}
+            </select>
+            <select
+              value={estado}
+              onChange={(evento) => setEstado(evento.target.value as EstadoDeclaracion | '')}
+              aria-label="Filtrar por estado"
+              className="field"
+            >
+              <option value="">Todos los estados</option>
+              <option value="VALIDA">Válidas</option>
+              <option value="PENDIENTE_REVISION">Pendientes</option>
+            </select>
+            <input
+              type="date"
+              value={desde}
+              onChange={(evento) => setDesde(evento.target.value)}
+              aria-label="Fecha desde"
+              className="field"
+            />
+            <input
+              type="date"
+              value={hasta}
+              onChange={(evento) => setHasta(evento.target.value)}
+              aria-label="Fecha hasta"
+              className="field"
+            />
+          </div>
+        }
       >
         <EstadoCarga error={error} cargando={historial === null && !error} />
         {historial ? (
-          historial.length === 0 ? (
+          historialFiltrado.length === 0 ? (
             <p className="py-8 text-center text-sm text-stone-500">
-              No hay declaraciones para esta persona.
+              No hay declaraciones que coincidan con los filtros.
             </p>
           ) : (
             <ol className="relative space-y-5 border-l border-stone-200 pl-6">
-              {historial.map((item) => (
+              {historialFiltrado.map((item) => (
                 <li key={item.id} className="relative">
                   <span className="absolute -left-[35px] top-2 flex h-7 w-7 items-center justify-center rounded-full border-4 border-white bg-amber-100 text-amber-800 shadow-sm">
                     <CalendarClock size={13} />
@@ -114,6 +204,30 @@ export function Historial({
                       </Badge>
                     </div>
                     <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                      <div>
+                        <dt className="text-xs text-stone-500">Declarante</dt>
+                        <dd className="mt-0.5 font-medium text-stone-900">
+                          {textoOGuion(item.nombreDeclarante)}
+                        </dd>
+                        <dd className="mt-0.5 font-mono text-xs text-stone-500">
+                          {textoOGuion(item.cedulaDeclarante)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-stone-500">Persona declarada</dt>
+                        <dd className="mt-0.5 font-medium text-stone-900">
+                          {textoOGuion(item.nombreDeclarado)}
+                        </dd>
+                        {item.cargoDeclarado ? (
+                          <dd className="mt-0.5 text-xs text-stone-500">{item.cargoDeclarado}</dd>
+                        ) : null}
+                      </div>
+                      <div>
+                        <dt className="text-xs text-stone-500">Relación</dt>
+                        <dd className="mt-0.5 font-medium text-emerald-800">
+                          {textoOGuion(item.tipoConflicto)}
+                        </dd>
+                      </div>
                       <div>
                         <dt className="text-xs text-stone-500">Cargo</dt>
                         <dd className="mt-0.5 text-stone-900">

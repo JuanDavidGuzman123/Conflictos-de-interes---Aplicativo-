@@ -13,11 +13,15 @@
     "dev:frontend": "npm run dev -w @conflictos/frontend",
     "dev:sync": "npm run dev -w @conflictos/sync-worker",
     "start:sync": "npm run start -w @conflictos/sync-worker",
+    "sync:once": "npm run start:once -w @conflictos/sync-worker",
     "db:init": "node scripts/postgres.mjs init",
     "db:run": "node scripts/postgres.mjs run",
     "db:status": "node scripts/postgres.mjs status",
     "db:stop": "node scripts/postgres.mjs stop",
     "db:seed:admin": "node scripts/seed-admin.mjs",
+    "db:backup": "node scripts/backup.mjs",
+    "db:restore": "node scripts/restore.mjs",
+    "test:e2e": "playwright test",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "prisma:validate": "prisma validate --schema prisma/schema.prisma",
     "prisma:migrate:diff": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script"
@@ -27,6 +31,7 @@
     "array-buffer-byte-length": "^1.0.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.5.2",
     "embedded-postgres": "^19.0.0-beta.20",
     "es-toolkit": "^1.39.3",

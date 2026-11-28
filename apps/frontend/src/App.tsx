@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   Activity,
-  CalendarClock,
   ClipboardCheck,
   Database,
-  FileSpreadsheet,
   House,
   Loader2,
   LogOut,
@@ -15,9 +13,8 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { UsuarioAutenticado } from '@conflictos/shared';
 import { api } from './api';
-import { Declaraciones } from './views/Declaraciones';
+import { Calidad } from './views/Calidad';
 import { FichaPersona } from './views/FichaPersona';
-import { Historial } from './views/Historial';
 import { Inicio } from './views/Inicio';
 import { Login } from './views/Login';
 import { Personas } from './views/Personas';
@@ -28,10 +25,9 @@ type Vista =
   | 'inicio'
   | 'personas'
   | 'ficha'
-  | 'historial'
-  | 'declaraciones'
   | 'revisiones'
-  | 'sincronizacion';
+  | 'sincronizacion'
+  | 'calidad';
 
 type ApiEstado = 'conectada' | 'sin conexión' | 'verificando';
 
@@ -49,19 +45,18 @@ interface OpcionNav {
 const OPCIONES: OpcionNav[] = [
   { vista: 'inicio', etiqueta: 'Inicio', icono: House },
   { vista: 'personas', etiqueta: 'Personas', icono: Users },
-  { vista: 'declaraciones', etiqueta: 'Declaraciones', icono: FileSpreadsheet },
   { vista: 'revisiones', etiqueta: 'Bandeja de revisión', icono: ClipboardCheck },
   { vista: 'sincronizacion', etiqueta: 'Sincronización', icono: RefreshCw },
+  { vista: 'calidad', etiqueta: 'Calidad de datos', icono: ShieldCheck },
 ];
 
 const TITULOS: Record<Vista, string> = {
   inicio: 'Inicio',
   personas: 'Personas',
-  ficha: 'Ficha de persona',
-  historial: 'Historial de declaraciones',
-  declaraciones: 'Declaraciones',
+  ficha: 'Perfil de la persona',
   revisiones: 'Bandeja de revisión',
   sincronizacion: 'Sincronización',
+  calidad: 'Calidad de datos',
 };
 
 const ESTADO_API: Record<ApiEstado, string> = {
@@ -141,13 +136,8 @@ export default function App() {
     desplazarArriba();
   }
 
-  function verHistorial(personaId: string) {
-    setNavegacion({ vista: 'historial', personaId });
-    desplazarArriba();
-  }
-
   function vistaActiva(): Vista {
-    if (navegacion.vista === 'ficha' || navegacion.vista === 'historial') return 'personas';
+    if (navegacion.vista === 'ficha') return 'personas';
     return navegacion.vista;
   }
 
@@ -159,29 +149,16 @@ export default function App() {
         return <Personas onSeleccionar={verFicha} />;
       case 'ficha':
         return navegacion.personaId ? (
-          <FichaPersona
-            personaId={navegacion.personaId}
-            onVolver={() => ir('personas')}
-            onVerHistorial={verHistorial}
-          />
+          <FichaPersona personaId={navegacion.personaId} onVolver={() => ir('personas')} />
         ) : (
           <Personas onSeleccionar={verFicha} />
         );
-      case 'historial':
-        return navegacion.personaId ? (
-          <Historial
-            personaId={navegacion.personaId}
-            onVolver={() => verFicha(navegacion.personaId as string)}
-          />
-        ) : (
-          <Personas onSeleccionar={verFicha} />
-        );
-      case 'declaraciones':
-        return <Declaraciones onVerPersona={verFicha} />;
       case 'revisiones':
         return <Revisiones />;
       case 'sincronizacion':
         return <Sincronizacion />;
+      case 'calidad':
+        return <Calidad />;
     }
   }
 
@@ -281,16 +258,6 @@ export default function App() {
               <button type="button" onClick={cerrarSesion} className="btn-secondary">
                 <LogOut size={15} /> Salir
               </button>
-              {(navegacion.vista === 'ficha' || navegacion.vista === 'historial') &&
-              navegacion.personaId ? (
-                <button
-                  type="button"
-                  onClick={() => verHistorial(navegacion.personaId as string)}
-                  className="btn-secondary"
-                >
-                  <CalendarClock size={15} /> Historial
-                </button>
-              ) : null}
             </div>
           </div>
         </header>

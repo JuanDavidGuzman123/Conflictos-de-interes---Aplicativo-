@@ -1,30 +1,68 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { HojaOrigen } from '@conflictos/shared';
-import type { CoincidenciaPersona } from '@conflictos/shared';
+import type {
+  CoincidenciaPersona,
+  FiltroEstadoPersona,
+  OrdenPersonas,
+} from '@conflictos/shared';
+
+type PersonaOrdenable = {
+  nombreCanonical: string | null;
+  cedulaNormalizada: string | null;
+  updatedAt: Date;
+};
+
+function compararPersonas(
+  a: PersonaOrdenable,
+  b: PersonaOrdenable,
+  orden: OrdenPersonas,
+): number {
+  if (orden === 'NOMBRE') {
+    return (a.nombreCanonical ?? '~').localeCompare(b.nombreCanonical ?? '~', 'es');
+  }
+  if (orden === 'CEDULA') {
+    return (a.cedulaNormalizada ?? '~').localeCompare(b.cedulaNormalizada ?? '~', 'es');
+  }
+  return b.updatedAt.getTime() - a.updatedAt.getTime();
+}
 
 @Injectable()
 export class PersonasService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findMany(skip = 0, take = 50, q?: string) {
+  async findMany(
+    skip = 0,
+    take = 50,
+    q?: string,
+    categoria?: HojaOrigen,
+    estado?: FiltroEstadoPersona,
+    orden: OrdenPersonas = 'RELEVANCIA',
+  ) {
     const limite = Math.min(Math.max(take, 1), 100);
+    const where: { categoriaOrigen?: { has: HojaOrigen }; vistoEnUltimaSync?: boolean } = {};
+    if (categoria) where.categoriaOrigen = { has: categoria };
+    if (estado) where.vistoEnUltimaSync = estado === 'VIGENTE';
+
     if (!q?.trim()) {
+      const ordenEfectivo = orden === 'RELEVANCIA' ? 'RECIENTE' : orden;
       return this.prisma.persona.findMany({
         skip,
         take: limite,
-        orderBy: { updatedAt: 'desc' },
+        where,
+        orderBy: this.ordenPrisma(ordenEfectivo),
       });
     }
 
     const termino = q.trim();
-    const { ids, coincidencias } = await this.buscarIds(termino, limite);
-    const paginaIds = ids.slice(skip, skip + limite);
+    const { ids, coincidencias } = await this.buscarIds(termino, limite, categoria, estado);
+    const idsOrdenados = await this.ordenarIds(ids, orden);
+    const paginaIds = idsOrdenados.slice(skip, skip + limite);
     const personas = await this.prisma.persona.findMany({
       where: { id: { in: paginaIds } },
       take: limite,
     });
-    const posiciones = new Map(ids.map((id, indice) => [id, indice]));
+    const posiciones = new Map(idsOrdenados.map((id, indice) => [id, indice]));
 
     return personas
       .sort(
@@ -35,12 +73,30 @@ export class PersonasService {
       .map((persona) => ({ ...persona, coincidencia: coincidencias.get(persona.id) }));
   }
 
+  private ordenPrisma(orden: OrdenPersonas) {
+    if (orden === 'NOMBRE') return { nombreCanonical: 'asc' as const };
+    if (orden === 'CEDULA') return { cedulaNormalizada: 'asc' as const };
+    return { updatedAt: 'desc' as const };
+  }
+
+  private async ordenarIds(ids: string[], orden: OrdenPersonas): Promise<string[]> {
+    if (orden === 'RELEVANCIA') return ids;
+    const personas = await this.prisma.persona.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, nombreCanonical: true, cedulaNormalizada: true, updatedAt: true },
+    });
+    return personas.sort((a, b) => compararPersonas(a, b, orden)).map((persona) => persona.id);
+  }
+
   private async buscarIds(
     termino: string,
     limite: number,
+    categoria?: HojaOrigen,
+    estado?: FiltroEstadoPersona,
   ): Promise<{ ids: string[]; coincidencias: Map<string, CoincidenciaPersona> }> {
     const ids: string[] = [];
     const coincidencias = new Map<string, CoincidenciaPersona>();
+    const busqueda = categoria ? Math.min(limite * 5, 500) : limite;
     const agregar = (id: string | null | undefined, tipo: CoincidenciaPersona) => {
       if (!id || coincidencias.has(id)) return;
       coincidencias.set(id, tipo);
@@ -55,7 +111,7 @@ export class PersonasService {
       const exactas = await this.prisma.persona.findMany({
         where: { cedulaNormalizada: termino },
         select: { id: true },
-        take: limite,
+        take: busqueda,
       });
       exactas.forEach((persona) => agregar(persona.id, 'CEDULA'));
     }
@@ -69,7 +125,7 @@ export class PersonasService {
           ],
         },
         select: { personaId: true },
-        take: limite,
+        take: busqueda,
       });
       codigos.forEach((declaracion) => agregar(declaracion.personaId, 'CODIGO'));
     }
@@ -77,11 +133,11 @@ export class PersonasService {
     const nombresExactos = await this.prisma.persona.findMany({
       where: { OR: [{ nombreCanonical: { equals: termino } }, { nombres: { has: termino } }] },
       select: { id: true },
-      take: limite,
+      take: busqueda,
     });
     nombresExactos.forEach((persona) => agregar(persona.id, 'NOMBRE'));
 
-    if (ids.length < limite) {
+    if (ids.length < busqueda) {
       const nombresParciales = await this.prisma.persona.findMany({
         where: {
           OR: [
@@ -90,12 +146,12 @@ export class PersonasService {
           ],
         },
         select: { id: true },
-        take: limite,
+        take: busqueda,
       });
       nombresParciales.forEach((persona) => agregar(persona.id, 'NOMBRE'));
     }
 
-    if (ids.length < limite) {
+    if (ids.length < busqueda) {
       const declaracionesPorNombre = await this.prisma.declaracion.findMany({
         where: {
           OR: [
@@ -104,12 +160,12 @@ export class PersonasService {
           ],
         },
         select: { personaId: true },
-        take: limite,
+        take: busqueda,
       });
       declaracionesPorNombre.forEach((declaracion) => agregar(declaracion.personaId, 'NOMBRE'));
     }
 
-    if (ids.length < limite && pareceCodigo) {
+    if (ids.length < busqueda && pareceCodigo) {
       const codigosParciales = await this.prisma.declaracion.findMany({
         where: {
           OR: [
@@ -118,12 +174,12 @@ export class PersonasService {
           ],
         },
         select: { personaId: true },
-        take: limite,
+        take: busqueda,
       });
       codigosParciales.forEach((declaracion) => agregar(declaracion.personaId, 'CODIGO'));
     }
 
-    if (ids.length < limite && digitos.length >= 4) {
+    if (ids.length < busqueda && digitos.length >= 4) {
       const cedulasParciales = await this.prisma.persona.findMany({
         where: {
           OR: [
@@ -132,12 +188,26 @@ export class PersonasService {
           ],
         },
         select: { id: true },
-        take: limite,
+        take: busqueda,
       });
       cedulasParciales.forEach((persona) => agregar(persona.id, 'FUZZY'));
     }
 
-    return { ids: ids.slice(0, limite), coincidencias };
+    let filtrados = ids;
+    if (categoria || estado) {
+      const permitidos = await this.prisma.persona.findMany({
+        where: {
+          id: { in: ids },
+          ...(categoria ? { categoriaOrigen: { has: categoria } } : {}),
+          ...(estado ? { vistoEnUltimaSync: estado === 'VIGENTE' } : {}),
+        },
+        select: { id: true },
+      });
+      const idsPermitidos = new Set(permitidos.map((persona) => persona.id));
+      filtrados = ids.filter((id) => idsPermitidos.has(id));
+    }
+
+    return { ids: filtrados.slice(0, busqueda), coincidencias };
   }
 
   async findOne(id: string) {
@@ -145,7 +215,6 @@ export class PersonasService {
       where: { id },
       include: {
         declaraciones: { orderBy: { fechaDeclaracion: 'desc' }, take: 100 },
-        revisiones: { where: { estado: 'PENDIENTE' }, take: 50 },
       },
     });
   }

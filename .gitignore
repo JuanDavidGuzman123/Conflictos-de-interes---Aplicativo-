@@ -10,4 +10,7 @@ coverage/
 *.log
 *.pid
 *.tmp
+backups/
+test-results/
+playwright-report/
 .DS_Store

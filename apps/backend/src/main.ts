@@ -3,6 +3,10 @@ import { NestFactory } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 
+(BigInt.prototype as unknown as { toJSON(this: bigint): string }).toJSON = function (this: bigint) {
+  return this.toString();
+};
+
 async function bootstrap(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   const app = await NestFactory.create(AppModule);

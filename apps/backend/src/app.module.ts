@@ -6,6 +6,8 @@ import { PersonasModule } from './personas/personas.module';
 import { DeclaracionesModule } from './declaraciones/declaraciones.module';
 import { RevisionesModule } from './revisiones/revisiones.module';
 import { SincronizacionModule } from './sincronizacion/sincronizacion.module';
+import { ExportacionesModule } from './exportaciones/exportaciones.module';
+import { CalidadModule } from './calidad/calidad.module';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { SincronizacionModule } from './sincronizacion/sincronizacion.module';
     DeclaracionesModule,
     RevisionesModule,
     SincronizacionModule,
+    ExportacionesModule,
+    CalidadModule,
   ],
 })
 export class AppModule {}

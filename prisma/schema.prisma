@@ -28,6 +28,12 @@ enum EstadoRevision {
   DESCARTADO
 }
 
+enum PrioridadRevision {
+  BAJA
+  MEDIA
+  ALTA
+}
+
 enum EstadoSincronizacion {
   EN_CURSO
   COMPLETADA
@@ -206,6 +212,8 @@ model Revision {
   claveRevision    String          @unique
   tipoRevision     TipoRevision
   estado           EstadoRevision  @default(PENDIENTE)
+  prioridad        PrioridadRevision @default(MEDIA)
+  asignadoA        String?
   hojaOrigen       HojaOrigen?
   filaOrigen       Int?
   cedulaDetectada  String?
@@ -228,6 +236,7 @@ model Revision {
   updatedAt DateTime @updatedAt
 
   @@index([estado, tipoRevision])
+  @@index([prioridad, asignadoA])
   @@index([personaId])
   @@index([declaracionId])
   @@index([sincronizacionId])
