@@ -28,13 +28,24 @@ export class CalidadService {
           OR: [
             { nombreDeclarante: null },
             { cedulaDeclarante: null },
-            { nombreDeclarado: null },
             { cargoDeclarante: null },
             { fechaDeclaracion: null },
           ],
         },
       }),
-      this.prisma.declaracion.count({ where: { tipoConflicto: null } }),
+      this.prisma.declaracion.count({
+        where: {
+          OR: [
+            { relacionoConflicto: null },
+            {
+              AND: [
+                { relacionoConflicto: 'SI' },
+                { OR: [{ nombreDeclarado: null }, { tipoConflicto: null }] },
+              ],
+            },
+          ],
+        },
+      }),
       this.prisma.persona.groupBy({
         by: ['cedulaNormalizada'],
         where: { cedulaNormalizada: { not: null } },

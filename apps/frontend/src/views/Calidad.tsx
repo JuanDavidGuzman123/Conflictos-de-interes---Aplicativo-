@@ -130,14 +130,14 @@ export function Calidad() {
               valor={formatearNumero(resumen.alertas.declaracionesIncompletas)}
               icono={FileWarning}
               tono={resumen.alertas.declaracionesIncompletas > 0 ? 'ambar' : 'verde'}
-              detalle="Declarante, declarado, cargo o fecha ausentes"
+              detalle="Declarante, cédula, cargo o fecha ausentes"
             />
             <StatCard
               etiqueta="Sin relación registrada"
               valor={formatearNumero(resumen.alertas.declaracionesSinRelacion)}
               icono={ShieldCheck}
               tono={resumen.alertas.declaracionesSinRelacion > 0 ? 'ambar' : 'verde'}
-              detalle="No permite clasificar el conflicto"
+              detalle="Sin marcador de relación o conflicto sin detalle"
             />
           </section>
 
