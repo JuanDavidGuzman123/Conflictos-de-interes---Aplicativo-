@@ -724,11 +724,19 @@ function detectarCruces(filas: FilaLeida[], revisiones: RevisionDetectada[]): vo
   for (const grupo of grupos.values()) {
     const hojas = new Set(grupo.map((fila) => fila.hojaOrigen));
     if (hojas.size < 2) continue;
+    const incluyeHistorica = hojas.has('IDENTIFICACION');
+    const listadoHojas = Array.from(hojas).join(', ');
+    const tipo: RevisionDetectada['tipo'] = incluyeHistorica
+      ? 'REGISTRO_HISTORICO'
+      : 'MOVIMIENTO_ENTRE_HOJAS';
+    const motivo = incluyeHistorica
+      ? `Declaración también registrada en la hoja histórica 1. Identificación (${listadoHojas})`
+      : `Traslado de la misma declaración entre hojas (${listadoHojas})`;
     for (const fila of grupo) {
       revisiones.push(
         crearRevision(
-          'CRUCE_ENTRE_HOJAS',
-          `Cédula y fecha repetidas en ${Array.from(hojas).join(', ')}`,
+          tipo,
+          motivo,
           fila.hojaOrigen,
           fila.filaOrigen,
           fila.cedulaNormalizada,
