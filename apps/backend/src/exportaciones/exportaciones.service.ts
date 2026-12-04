@@ -1349,9 +1349,9 @@ export class ExportacionesService {
     libro.lastModifiedBy = 'Conflictos de interés';
     libro.created = generado;
     libro.modified = generado;
-    libro.title = 'Reporte de declaraciones por gerencia y subproceso';
-    libro.subject = 'Declaraciones únicas por gerencia y subproceso';
-    libro.keywords = 'FR-SG-93, conflictos de interés, gerencias, subprocesos';
+    libro.title = 'Reporte de declaraciones por gerencia';
+    libro.subject = 'Resumen de declaraciones por gerencia';
+    libro.keywords = 'FR-SG-93, conflictos de interés, gerencias';
 
     const gerencias = new Map<string, ResumenGerenciaReporte>();
     for (const fila of filas) {
@@ -1395,89 +1395,64 @@ export class ExportacionesService {
         pendientesRevision: 0,
       },
     );
+    const sinClasificar = gerencias.get('SIN_CLASIFICAR')?.personas ?? 0;
+    const cobertura =
+      total.personas > 0 ? (total.personas - sinClasificar) / total.personas : 0;
 
     const generadoTexto = new Intl.DateTimeFormat('es-CO', {
       dateStyle: 'full',
       timeStyle: 'short',
     }).format(generado);
-    const subtitulo = `Declaraciones únicas por gerencia y subproceso · Generado ${generadoTexto} · FR-SG-93`;
+    const subtitulo = `Resumen por gerencia · Generado ${generadoTexto} · FR-SG-93`;
 
-    const columnasResumen: ColumnaReporte[] = [
-      { header: 'Gerencia', key: 'gerencia', width: 36, alineacion: 'left' },
+    const columnas: ColumnaReporte[] = [
+      { header: 'Gerencia', key: 'gerencia', width: 44, alineacion: 'left' },
       { header: 'Personas', key: 'personas', width: 12, alineacion: 'center', numFmt: '#,##0' },
       {
-        header: 'Declaraciones\núnicas',
+        header: 'Declaraciones',
         key: 'declaraciones',
-        width: 18,
+        width: 15,
         alineacion: 'center',
         numFmt: '#,##0',
       },
       {
-        header: '%\ndeclaraciones',
-        key: 'porcentajeDeclaraciones',
-        width: 14,
+        header: 'Con conflicto (SI)',
+        key: 'si',
+        width: 17,
         alineacion: 'center',
-        numFmt: '0.0%',
+        numFmt: '#,##0',
       },
       {
-        header: '%\npersonas',
-        key: 'porcentajePersonas',
+        header: 'Sin conflicto (NO)',
+        key: 'no',
+        width: 17,
+        alineacion: 'center',
+        numFmt: '#,##0',
+      },
+      {
+        header: 'Sin dato',
+        key: 'sinDato',
         width: 12,
         alineacion: 'center',
-        numFmt: '0.0%',
-      },
-      {
-        header: 'Promedio\ndecl./persona',
-        key: 'promedio',
-        width: 18,
-        alineacion: 'center',
-        numFmt: '0.00',
-      },
-      {
-        header: 'Con conflicto\n(SI)',
-        key: 'si',
-        width: 15,
-        alineacion: 'center',
         numFmt: '#,##0',
       },
+      { header: '% SI', key: 'porcentajeSi', width: 11, alineacion: 'center', numFmt: '0.0%' },
       {
-        header: 'Sin conflicto\n(NO)',
-        key: 'no',
-        width: 15,
-        alineacion: 'center',
-        numFmt: '#,##0',
-      },
-      {
-        header: 'Sin dato\nconflicto',
-        key: 'sinDato',
-        width: 14,
-        alineacion: 'center',
-        numFmt: '#,##0',
-      },
-      { header: '% SI', key: 'porcentajeSi', width: 10, alineacion: 'center', numFmt: '0.0%' },
-      {
-        header: 'Pendientes\nrevisión',
+        header: 'Declaraciones\npendientes',
         key: 'pendientes',
-        width: 15,
+        width: 17,
         alineacion: 'center',
         numFmt: '#,##0',
-      },
-      {
-        header: '% pendientes\nrevisión',
-        key: 'porcentajePendientes',
-        width: 16,
-        alineacion: 'center',
-        numFmt: '0.0%',
       },
     ];
 
-    const hojaResumen = libro.addWorksheet('Resumen gerencias', {
+    const hoja = libro.addWorksheet('Gerencias', {
       properties: { tabColor: { argb: EXCEL_COLORES.verde } },
     });
-    configurarColumnasReporte(hojaResumen, columnasResumen);
-    agregarTituloReporte(hojaResumen, 'DECLARACIONES POR GERENCIA', subtitulo, columnasResumen.length);
-    const filaEncabezadoResumen = agregarKpisReporte(
-      hojaResumen,
+    configurarColumnasReporte(hoja, columnas);
+    agregarTituloReporte(hoja, 'DECLARACIONES POR GERENCIA', subtitulo, columnas.length);
+    const filaEncabezado = agregarKpisReporte(
+      hoja,
       3,
       [
         {
@@ -1502,375 +1477,227 @@ export class ExportacionesService {
           colorSuave: EXCEL_COLORES.ambarSuave,
         },
         {
-          etiqueta: 'Pendientes revisión',
+          etiqueta: 'Declaraciones pendientes',
           valor: total.pendientesRevision,
           formato: '#,##0',
           color: EXCEL_COLORES.rojo,
           colorSuave: EXCEL_COLORES.rojoSuave,
         },
       ],
-      columnasResumen.length,
+      columnas.length,
     );
-    escribirEncabezadoReporte(hojaResumen, filaEncabezadoResumen, columnasResumen);
+    escribirEncabezadoReporte(hoja, filaEncabezado, columnas);
 
     for (const gerencia of resumenGerencias) {
-      hojaResumen.addRow({
+      hoja.addRow({
         gerencia: gerencia.nombre,
         personas: gerencia.personas,
         declaraciones: gerencia.declaraciones,
-        porcentajeDeclaraciones: porcentaje(gerencia.declaraciones, total.declaraciones),
-        porcentajePersonas: porcentaje(gerencia.personas, total.personas),
-        promedio: gerencia.personas > 0 ? gerencia.declaraciones / gerencia.personas : 0,
         si: gerencia.conflictoSi,
         no: gerencia.conflictoNo,
         sinDato: gerencia.conflictoSinDato,
         porcentajeSi: porcentaje(gerencia.conflictoSi, gerencia.declaraciones),
         pendientes: gerencia.pendientesRevision,
-        porcentajePendientes: porcentaje(gerencia.pendientesRevision, gerencia.declaraciones),
       });
     }
-    const filaTotalResumen = hojaResumen.addRow({
+    const filaTotal = hoja.addRow({
       gerencia: 'Total general',
       personas: total.personas,
       declaraciones: total.declaraciones,
-      porcentajeDeclaraciones: 1,
-      porcentajePersonas: 1,
-      promedio: total.personas > 0 ? total.declaraciones / total.personas : 0,
       si: total.conflictoSi,
       no: total.conflictoNo,
       sinDato: total.conflictoSinDato,
       porcentajeSi: porcentaje(total.conflictoSi, total.declaraciones),
       pendientes: total.pendientesRevision,
-      porcentajePendientes: porcentaje(total.pendientesRevision, total.declaraciones),
     });
-    estilizarCuerpoReporte(hojaResumen, filaEncabezadoResumen + 1, columnasResumen);
-    aplicarFilaTotal(filaTotalResumen);
-    resaltarSinClasificar(hojaResumen, filaEncabezadoResumen + 1);
+    estilizarCuerpoReporte(hoja, filaEncabezado + 1, columnas);
+    aplicarFilaTotal(filaTotal);
+    resaltarSinClasificar(hoja, filaEncabezado + 1);
 
-    const primeraFilaResumen = filaEncabezadoResumen + 1;
-    const ultimaFilaResumen = filaTotalResumen.number - 1;
-    if (ultimaFilaResumen >= primeraFilaResumen) {
+    const primera = filaEncabezado + 1;
+    const ultima = filaTotal.number - 1;
+    if (ultima >= primera) {
       const letra = (key: string) =>
-        letraColumna(columnasResumen.findIndex((columna) => columna.key === key) + 1);
+        letraColumna(columnas.findIndex((columna) => columna.key === key) + 1);
+      hoja.addConditionalFormatting({
+        ref: `${letra('porcentajeSi')}${primera}:${letra('porcentajeSi')}${ultima}`,
+        rules: [
+          {
+            type: 'dataBar',
+            cfvo: [{ type: 'min' }, { type: 'max' }],
+            color: { argb: 'FF6EE7B7' },
+          } as unknown as ExcelJS.ConditionalFormattingRule,
+        ],
+      });
       agregarEscalaColor(
-        hojaResumen,
-        `${letra('declaraciones')}${primeraFilaResumen}:${letra('declaraciones')}${ultimaFilaResumen}`,
-        'FFF0FDF4',
-        'FF6EE7B7',
-        1,
-      );
-      agregarEscalaColor(
-        hojaResumen,
-        `${letra('porcentajeSi')}${primeraFilaResumen}:${letra('porcentajeSi')}${ultimaFilaResumen}`,
-        'FFFFFBEB',
-        'FFFCD34D',
-        2,
-      );
-      agregarEscalaColor(
-        hojaResumen,
-        `${letra('porcentajePendientes')}${primeraFilaResumen}:${letra('porcentajePendientes')}${ultimaFilaResumen}`,
+        hoja,
+        `${letra('pendientes')}${primera}:${letra('pendientes')}${ultima}`,
         'FFFEF2F2',
         'FFFCA5A5',
-        3,
+        1,
       );
     }
-    hojaResumen.pageSetup.printArea = `A1:${letraColumna(columnasResumen.length)}${filaTotalResumen.number}`;
 
-    const columnasDetalle: ColumnaReporte[] = [
-      { header: 'Gerencia', key: 'gerencia', width: 36, alineacion: 'left' },
-      { header: 'Subproceso', key: 'subproceso', width: 36, alineacion: 'left' },
+    const filaNotas = filaTotal.number + 2;
+    const notas = [
+      'NOTAS',
+      '· Declaraciones únicas por combinación hoja de origen + clave natural; se excluyen duplicados exactos.',
+      '· Las columnas Con conflicto (SI), Sin conflicto (NO) y Sin dato suman el total de declaraciones.',
+      '· "Declaraciones pendientes" son registros con estado PENDIENTE_REVISION (no equivale a las revisiones de la bandeja).',
+      "· Gerencia = gerencia raíz vigente de la persona. \"Sin clasificar\" indica persona sin asignación organizacional.",
+      `· Cobertura organizacional: ${(cobertura * 100).toFixed(1)}% · ${sinClasificar.toLocaleString('es-CO')} personas sin clasificar.`,
+      '· Fuente: matriz FR-SG-93 sincronizada. El reporte no modifica los datos de origen.',
+    ];
+    notas.forEach((textoNota, indice) => {
+      const fila = hoja.getRow(filaNotas + indice);
+      hoja.mergeCells(filaNotas + indice, 1, filaNotas + indice, columnas.length);
+      const celda = fila.getCell(1);
+      celda.value = textoNota;
+      celda.font = {
+        name: 'Calibri',
+        size: indice === 0 ? 9 : 8.5,
+        bold: indice === 0,
+        color: { argb: indice === 0 ? EXCEL_COLORES.verde : EXCEL_COLORES.secundario },
+      };
+      celda.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+      fila.height = indice === 0 ? 20 : 16;
+    });
+
+    hoja.pageSetup.printArea = `A1:${letraColumna(columnas.length)}${filaNotas + notas.length - 1}`;
+
+    const columnasSub: ColumnaReporte[] = [
+      { header: 'Gerencia', key: 'gerencia', width: 34, alineacion: 'left' },
+      { header: 'Subproceso', key: 'subproceso', width: 40, alineacion: 'left' },
       { header: 'Personas', key: 'personas', width: 12, alineacion: 'center', numFmt: '#,##0' },
       {
-        header: 'Declaraciones\núnicas',
+        header: 'Declaraciones',
         key: 'declaraciones',
-        width: 18,
+        width: 15,
         alineacion: 'center',
         numFmt: '#,##0',
       },
       {
-        header: '% dentro de\ngerencia',
-        key: 'porcentajeGerencia',
+        header: 'Con conflicto (SI)',
+        key: 'si',
         width: 17,
         alineacion: 'center',
-        numFmt: '0.0%',
-      },
-      {
-        header: '% del\ntotal',
-        key: 'porcentajeTotal',
-        width: 13,
-        alineacion: 'center',
-        numFmt: '0.0%',
-      },
-      {
-        header: 'Con conflicto\n(SI)',
-        key: 'si',
-        width: 15,
-        alineacion: 'center',
         numFmt: '#,##0',
       },
       {
-        header: 'Sin conflicto\n(NO)',
+        header: 'Sin conflicto (NO)',
         key: 'no',
-        width: 15,
+        width: 17,
         alineacion: 'center',
         numFmt: '#,##0',
       },
       {
-        header: 'Sin dato\nconflicto',
+        header: 'Sin dato',
         key: 'sinDato',
-        width: 14,
+        width: 11,
         alineacion: 'center',
         numFmt: '#,##0',
       },
-      { header: '% SI', key: 'porcentajeSi', width: 10, alineacion: 'center', numFmt: '0.0%' },
+      { header: '% SI', key: 'porcentajeSi', width: 11, alineacion: 'center', numFmt: '0.0%' },
       {
-        header: 'Pendientes\nrevisión',
+        header: 'Declaraciones\npendientes',
         key: 'pendientes',
-        width: 15,
+        width: 17,
         alineacion: 'center',
         numFmt: '#,##0',
-      },
-      {
-        header: '% pendientes\nrevisión',
-        key: 'porcentajePendientes',
-        width: 16,
-        alineacion: 'center',
-        numFmt: '0.0%',
       },
     ];
 
-    const hojaDetalle = libro.addWorksheet('Gerencia y subproceso', {
+    const hojaSub = libro.addWorksheet('Subprocesos', {
       properties: { tabColor: { argb: EXCEL_COLORES.celeste } },
     });
-    configurarColumnasReporte(hojaDetalle, columnasDetalle);
+    configurarColumnasReporte(hojaSub, columnasSub);
     agregarTituloReporte(
-      hojaDetalle,
-      'DETALLE POR GERENCIA Y SUBPROCESO',
+      hojaSub,
+      'DECLARACIONES POR SUBPROCESO',
       subtitulo,
-      columnasDetalle.length,
+      columnasSub.length,
     );
-    hojaDetalle.getRow(3).height = 10;
-    const filaEncabezadoDetalle = 4;
-    escribirEncabezadoReporte(hojaDetalle, filaEncabezadoDetalle, columnasDetalle);
-    hojaDetalle.properties.tabColor = { argb: EXCEL_COLORES.celeste };
+    hojaSub.getRow(3).height = 10;
+    const filaEncabezadoSub = 4;
+    escribirEncabezadoReporte(hojaSub, filaEncabezadoSub, columnasSub);
 
-    const filasOrdenadas = [...filas].sort(
+    const filasSub = [...filas].sort(
       (a, b) =>
         a.gerenciaOrden - b.gerenciaOrden ||
         a.gerenciaNombre.localeCompare(b.gerenciaNombre, 'es') ||
-        Number(a.subproceso === 'Sin subproceso') - Number(b.subproceso === 'Sin subproceso') ||
         b.declaraciones - a.declaraciones ||
         a.subproceso.localeCompare(b.subproceso, 'es'),
     );
-    for (const fila of filasOrdenadas) {
-      const gerencia = gerencias.get(fila.gerenciaCodigo);
-      hojaDetalle.addRow({
+    for (const fila of filasSub) {
+      hojaSub.addRow({
         gerencia: fila.gerenciaNombre,
         subproceso: fila.subproceso,
         personas: fila.personas,
         declaraciones: fila.declaraciones,
-        porcentajeGerencia: porcentaje(fila.declaraciones, gerencia?.declaraciones ?? 0),
-        porcentajeTotal: porcentaje(fila.declaraciones, total.declaraciones),
         si: fila.conflictoSi,
         no: fila.conflictoNo,
         sinDato: fila.conflictoSinDato,
         porcentajeSi: porcentaje(fila.conflictoSi, fila.declaraciones),
         pendientes: fila.pendientesRevision,
-        porcentajePendientes: porcentaje(fila.pendientesRevision, fila.declaraciones),
       });
     }
-    estilizarCuerpoReporte(hojaDetalle, filaEncabezadoDetalle + 1, columnasDetalle);
-    resaltarSinClasificar(hojaDetalle, filaEncabezadoDetalle + 1);
-    const primeraFilaDetalle = filaEncabezadoDetalle + 1;
-    const ultimaFilaDetalle = hojaDetalle.rowCount;
-    if (ultimaFilaDetalle >= primeraFilaDetalle) {
-      const letra = (key: string) =>
-        letraColumna(columnasDetalle.findIndex((columna) => columna.key === key) + 1);
+    const filaTotalSub = hojaSub.addRow({
+      gerencia: 'Total general',
+      subproceso: '',
+      personas: total.personas,
+      declaraciones: total.declaraciones,
+      si: total.conflictoSi,
+      no: total.conflictoNo,
+      sinDato: total.conflictoSinDato,
+      porcentajeSi: porcentaje(total.conflictoSi, total.declaraciones),
+      pendientes: total.pendientesRevision,
+    });
+    estilizarCuerpoReporte(hojaSub, filaEncabezadoSub + 1, columnasSub);
+    aplicarFilaTotal(filaTotalSub);
+    resaltarSinClasificar(hojaSub, filaEncabezadoSub + 1);
+
+    const primeraSub = filaEncabezadoSub + 1;
+    const ultimaSub = filaTotalSub.number - 1;
+    if (ultimaSub >= primeraSub) {
+      const letraSub = (key: string) =>
+        letraColumna(columnasSub.findIndex((columna) => columna.key === key) + 1);
+      hojaSub.addConditionalFormatting({
+        ref: `${letraSub('porcentajeSi')}${primeraSub}:${letraSub('porcentajeSi')}${ultimaSub}`,
+        rules: [
+          {
+            type: 'dataBar',
+            cfvo: [{ type: 'min' }, { type: 'max' }],
+            color: { argb: 'FF6EE7B7' },
+          } as unknown as ExcelJS.ConditionalFormattingRule,
+        ],
+      });
       agregarEscalaColor(
-        hojaDetalle,
-        `${letra('declaraciones')}${primeraFilaDetalle}:${letra('declaraciones')}${ultimaFilaDetalle}`,
-        'FFF0FDF4',
-        'FF6EE7B7',
-        1,
-      );
-      agregarEscalaColor(
-        hojaDetalle,
-        `${letra('porcentajeSi')}${primeraFilaDetalle}:${letra('porcentajeSi')}${ultimaFilaDetalle}`,
-        'FFFFFBEB',
-        'FFFCD34D',
-        2,
-      );
-      agregarEscalaColor(
-        hojaDetalle,
-        `${letra('porcentajePendientes')}${primeraFilaDetalle}:${letra('porcentajePendientes')}${ultimaFilaDetalle}`,
+        hojaSub,
+        `${letraSub('pendientes')}${primeraSub}:${letraSub('pendientes')}${ultimaSub}`,
         'FFFEF2F2',
         'FFFCA5A5',
-        3,
-      );
-    }
-    hojaDetalle.pageSetup.printArea = `A1:${letraColumna(columnasDetalle.length)}${hojaDetalle.rowCount}`;
-
-    const columnasTop: ColumnaReporte[] = [
-      { header: '#', key: 'ranking', width: 6, alineacion: 'center', numFmt: '0' },
-      { header: 'Gerencia', key: 'gerencia', width: 36, alineacion: 'left' },
-      { header: 'Subproceso', key: 'subproceso', width: 38, alineacion: 'left' },
-      {
-        header: 'Declaraciones\núnicas',
-        key: 'declaraciones',
-        width: 18,
-        alineacion: 'center',
-        numFmt: '#,##0',
-      },
-      {
-        header: '% dentro de\ngerencia',
-        key: 'porcentajeGerencia',
-        width: 17,
-        alineacion: 'center',
-        numFmt: '0.0%',
-      },
-      {
-        header: '% del\ntotal',
-        key: 'porcentajeTotal',
-        width: 13,
-        alineacion: 'center',
-        numFmt: '0.0%',
-      },
-      { header: '% SI', key: 'porcentajeSi', width: 10, alineacion: 'center', numFmt: '0.0%' },
-      {
-        header: 'Pendientes\nrevisión',
-        key: 'pendientes',
-        width: 15,
-        alineacion: 'center',
-        numFmt: '#,##0',
-      },
-    ];
-
-    const hojaTop = libro.addWorksheet('Top subprocesos', {
-      properties: { tabColor: { argb: EXCEL_COLORES.ambar } },
-    });
-    configurarColumnasReporte(hojaTop, columnasTop);
-    agregarTituloReporte(
-      hojaTop,
-      'TOP 10 SUBPROCESOS POR GERENCIA',
-      subtitulo,
-      columnasTop.length,
-    );
-    hojaTop.getRow(3).height = 10;
-    const filaEncabezadoTop = 4;
-    escribirEncabezadoReporte(hojaTop, filaEncabezadoTop, columnasTop);
-    hojaTop.properties.tabColor = { argb: EXCEL_COLORES.ambar };
-
-    for (const gerencia of resumenGerencias) {
-      const top = filasOrdenadas
-        .filter(
-          (fila) =>
-            fila.gerenciaCodigo === gerencia.codigo && fila.subproceso !== 'Sin subproceso',
-        )
-        .slice(0, 10);
-      top.forEach((fila, indice) => {
-        hojaTop.addRow({
-          ranking: indice + 1,
-          gerencia: fila.gerenciaNombre,
-          subproceso: fila.subproceso,
-          declaraciones: fila.declaraciones,
-          porcentajeGerencia: porcentaje(fila.declaraciones, gerencia.declaraciones),
-          porcentajeTotal: porcentaje(fila.declaraciones, total.declaraciones),
-          porcentajeSi: porcentaje(fila.conflictoSi, fila.declaraciones),
-          pendientes: fila.pendientesRevision,
-        });
-      });
-    }
-    estilizarCuerpoReporte(hojaTop, filaEncabezadoTop + 1, columnasTop);
-    resaltarSinClasificar(hojaTop, filaEncabezadoTop + 1);
-    const primeraFilaTop = filaEncabezadoTop + 1;
-    const ultimaFilaTop = hojaTop.rowCount;
-    if (ultimaFilaTop >= primeraFilaTop) {
-      const letra = (key: string) =>
-        letraColumna(columnasTop.findIndex((columna) => columna.key === key) + 1);
-      agregarEscalaColor(
-        hojaTop,
-        `${letra('declaraciones')}${primeraFilaTop}:${letra('declaraciones')}${ultimaFilaTop}`,
-        'FFF0FDF4',
-        'FF6EE7B7',
         1,
       );
-      for (let numero = primeraFilaTop; numero <= ultimaFilaTop; numero += 1) {
-        const fila = hojaTop.getRow(numero);
-        const ranking = Number(fila.getCell(1).value);
-        if (!Number.isFinite(ranking) || ranking < 1 || ranking > 3) continue;
-        const celda = fila.getCell(1);
-        celda.font = {
-          name: 'Calibri',
-          size: 9,
-          bold: true,
-          color: { argb: EXCEL_COLORES.verde },
-        };
-        celda.fill = {
-          type: 'pattern',
-          pattern: 'solid',
-          fgColor: { argb: EXCEL_COLORES.verdeSuave },
-        };
-      }
     }
-    hojaTop.pageSetup.printArea = `A1:${letraColumna(columnasTop.length)}${hojaTop.rowCount}`;
 
-    const columnasDefiniciones: ColumnaReporte[] = [
-      { header: 'Campo', key: 'campo', width: 32, alineacion: 'left', alto: 34 },
-      { header: 'Definición', key: 'definicion', width: 110, alineacion: 'left', alto: 34 },
-    ];
-
-    const hojaDef = libro.addWorksheet('Definiciones', {
-      properties: { tabColor: { argb: EXCEL_COLORES.muted } },
-    });
-    configurarColumnasReporte(hojaDef, columnasDefiniciones);
-    agregarTituloReporte(
-      hojaDef,
-      'DEFINICIONES Y CRITERIOS DEL REPORTE',
-      subtitulo,
-      columnasDefiniciones.length,
-    );
-    hojaDef.getRow(3).height = 10;
-    const filaEncabezadoDef = 4;
-    escribirEncabezadoReporte(hojaDef, filaEncabezadoDef, columnasDefiniciones);
-    hojaDef.properties.tabColor = { argb: EXCEL_COLORES.muted };
-    const definiciones: Array<[string, string]> = [
-      ['Fecha de generación', generadoTexto],
-      [
-        'Declaración única',
-        'Conteo distinto por combinación hojaOrigen + claveNatural. Evita inflar totales por duplicados exactos.',
-      ],
-      [
-        'Gerencia',
-        'Gerencia raíz vigente de la persona según AsignacionOrganizacionalPersona activa. Si no tiene asignación vigente, se reporta como "Sin clasificar".',
-      ],
-      [
-        'Subproceso',
-        'Valor del campo Declaracion.subproceso. Los valores vacíos o nulos se muestran como "Sin subproceso". No se fusionan nombres parecidos automáticamente.',
-      ],
-      ['Personas', 'Cantidad de personas únicas (personaId) con declaraciones en el cruce/gerencia.'],
-      [
-        'Con conflicto (SI)',
-        'Declaraciones únicas cuyo campo relacionoConflicto es SI (normalizado).',
-      ],
-      [
-        'Sin conflicto (NO)',
-        'Declaraciones únicas cuyo campo relacionoConflicto es NO (normalizado).',
-      ],
-      ['Sin dato conflicto', 'Declaraciones únicas sin valor SI/NO en relacionoConflicto.'],
-      [
-        'Pendientes revisión',
-        'Declaraciones únicas con estadoDeclaracion = PENDIENTE_REVISION.',
-      ],
-      ['Fuente', 'Datos del sistema Conflictos de interés. El reporte no modifica datos fuente.'],
-    ];
-    definiciones.forEach(([campo, definicion]) => hojaDef.addRow({ campo, definicion }));
-    estilizarCuerpoReporte(hojaDef, filaEncabezadoDef + 1, columnasDefiniciones, 32);
-    hojaDef.pageSetup.printArea = `A1:${letraColumna(columnasDefiniciones.length)}${hojaDef.rowCount}`;
+    const filaNotaSub = filaTotalSub.number + 2;
+    hojaSub.mergeCells(filaNotaSub, 1, filaNotaSub, columnasSub.length);
+    const notaSub = hojaSub.getCell(filaNotaSub, 1);
+    notaSub.value =
+      '· "Sin subproceso" agrupa registros sin valor. Personas puede repetirse entre subprocesos; el total usa personas únicas.';
+    notaSub.font = {
+      name: 'Calibri',
+      size: 8.5,
+      color: { argb: EXCEL_COLORES.secundario },
+    };
+    notaSub.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+    hojaSub.getRow(filaNotaSub).height = 16;
+    hojaSub.pageSetup.printArea = `A1:${letraColumna(columnasSub.length)}${filaNotaSub}`;
 
     const contenido = await libro.xlsx.writeBuffer();
     const stamp = generado.toISOString().slice(0, 10);
     return {
-      nombre: `reporte-gerencias-subprocesos-${stamp}.xlsx`,
+      nombre: `reporte-gerencias-${stamp}.xlsx`,
       buffer: Buffer.from(contenido),
     };
   }

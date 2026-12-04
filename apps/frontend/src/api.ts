@@ -50,17 +50,11 @@ async function request<T>(ruta: string, init?: RequestInit): Promise<T> {
       ...(init?.headers ?? {}),
     },
   });
+  const texto = await respuesta.text();
   if (!respuesta.ok) {
-    let mensaje = `Error ${respuesta.status} en ${ruta}`;
-    try {
-      const cuerpo = (await respuesta.json()) as { message?: string };
-      if (cuerpo.message) mensaje = cuerpo.message;
-    } catch {
-      mensaje = `${mensaje}: ${await respuesta.text()}`;
-    }
-    throw new Error(mensaje);
+    throw new Error(`Error ${respuesta.status} en ${ruta}: ${texto}`);
   }
-  return (await respuesta.json()) as T;
+  return JSON.parse(texto) as T;
 }
 
 export const api = {

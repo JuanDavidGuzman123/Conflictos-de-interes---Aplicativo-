@@ -28,6 +28,9 @@ import {
 import { VersionesDeclaracion } from '../components/VersionesDeclaracion';
 import { Historial } from './Historial';
 
+const categoriasVisibles = (hojas: PersonaDetalle['categoriaOrigen']): PersonaDetalle['categoriaOrigen'] =>
+  hojas.filter((hoja) => hoja !== 'IDENTIFICACION');
+
 export function FichaPersona({
   personaId,
   onVolver,
@@ -163,7 +166,7 @@ export function FichaPersona({
                       <Badge tono={persona.vistoEnUltimaSync ? 'verde' : 'gris'}>
                         {persona.vistoEnUltimaSync ? 'Vigente' : 'Histórico'}
                       </Badge>
-                      {persona.categoriaOrigen.map((hoja) => (
+                      {categoriasVisibles(persona.categoriaOrigen).map((hoja) => (
                         <Badge key={hoja} tono="principal">
                           {hojaLabel(hoja)}
                         </Badge>
@@ -301,7 +304,7 @@ export function FichaPersona({
             />
             <StatCard
               etiqueta="Categorías"
-              valor={formatearNumero(persona.categoriaOrigen.length)}
+              valor={formatearNumero(categoriasVisibles(persona.categoriaOrigen).length)}
               icono={Layers}
               tono="lima"
               detalle="Hojas de origen detectadas"

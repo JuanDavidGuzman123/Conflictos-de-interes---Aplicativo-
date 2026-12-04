@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronRight, Search, X } from 'lucide-react';
-import { HOJAS_PERSONAS, ORDENES_PERSONAS } from '@conflictos/shared';
+import { CATEGORIAS_PERSONA, ORDENES_PERSONAS } from '@conflictos/shared';
 import type {
   CoincidenciaPersona,
   FiltroEstadoPersona,
@@ -24,6 +24,9 @@ import {
 } from '../components/ui';
 
 const TAKE = 50;
+
+const categoriasVisibles = (hojas: HojaOrigen[]): HojaOrigen[] =>
+  hojas.filter((hoja) => hoja !== 'IDENTIFICACION');
 
 const ETIQUETAS_ORDEN: Record<OrdenPersonas, string> = {
   RELEVANCIA: 'Relevancia',
@@ -151,7 +154,7 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
               className="field w-full"
             >
               <option value="">Todas las categorías</option>
-              {HOJAS_PERSONAS.map((hoja) => (
+              {CATEGORIAS_PERSONA.map((hoja) => (
                 <option key={hoja} value={hoja}>
                   {hojaLabel(hoja)}
                 </option>
@@ -226,15 +229,17 @@ export function Personas({ onSeleccionar }: { onSeleccionar: (id: string) => voi
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-wrap gap-1">
-                        {persona.categoriaOrigen.length === 0 ? (
-                          <span className="text-stone-400">—</span>
-                        ) : (
-                          persona.categoriaOrigen.map((hoja) => (
+                        {(() => {
+                          const visibles = categoriasVisibles(persona.categoriaOrigen);
+                          if (visibles.length === 0) {
+                            return <span className="text-stone-400">—</span>;
+                          }
+                          return visibles.map((hoja) => (
                             <Badge key={hoja} tono="principal">
                               {hojaLabel(hoja)}
                             </Badge>
-                          ))
-                        )}
+                          ));
+                        })()}
                       </div>
                     </td>
                     <td className="px-3 py-3">

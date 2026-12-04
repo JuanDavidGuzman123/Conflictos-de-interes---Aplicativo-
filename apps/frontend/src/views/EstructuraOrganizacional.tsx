@@ -374,14 +374,14 @@ export function EstructuraOrganizacional({ onSeleccionarPersona }: { onSeleccion
       const url = window.URL.createObjectURL(blob);
       const enlace = document.createElement('a');
       const contentDisposition = respuesta.headers.get('content-disposition');
-      const nombre = contentDisposition?.match(/filename="([^"]+)"/)?.[1] ?? 'reporte-gerencias-subprocesos.xlsx';
+      const nombre = contentDisposition?.match(/filename="([^"]+)"/)?.[1] ?? 'reporte-gerencias.xlsx';
       enlace.href = url;
       enlace.download = nombre;
       document.body.appendChild(enlace);
       enlace.click();
       enlace.remove();
       window.URL.revokeObjectURL(url);
-      setMensaje('Reporte Excel generado con declaraciones por gerencia y subproceso.');
+      setMensaje('Reporte Excel generado con el resumen por gerencia y subproceso.');
     } catch (razon: unknown) {
       setError(razon instanceof Error ? razon.message : String(razon));
     } finally {

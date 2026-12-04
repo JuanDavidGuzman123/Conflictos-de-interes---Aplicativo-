@@ -416,6 +416,10 @@ export const HOJAS_PERSONAS: readonly HojaOrigen[] = [
   'IDENTIFICACION',
 ] as const;
 
+export const CATEGORIAS_PERSONA: readonly HojaOrigen[] = HOJAS_PERSONAS.filter(
+  (hoja) => hoja !== 'IDENTIFICACION',
+);
+
 export const FILA_ENCABEZADO: Record<HojaOrigen, number> = {
   ADM_ACTIVOS: 4,
   ADM_RETIRADOS: 4,
