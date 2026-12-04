@@ -3,6 +3,22 @@ import { createHash } from 'node:crypto';
 import { basename, dirname } from 'node:path';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { Prisma, type Declaracion, type Persona, type PrismaClient } from '@prisma/client';
+import {
+  adquirirToken,
+  configuracionLecturaValida,
+  descargarArchivo,
+  identificadorArchivo,
+  leerConfigSharepoint,
+  obtenerMetadatos,
+  type ConfigSharepoint,
+  adquirirTokenRest,
+  configuracionRestValida,
+  descargarArchivoRest,
+  identificadorArchivoRest,
+  leerConfigSharepointRest,
+  obtenerMetadatosRest,
+  type ConfigSharepointRest,
+} from '@conflictos/graph-client';
 import { leerExcel, type FilaLeida, type RevisionDetectada } from './excel.reader';
 import { PrismaService } from './prisma.service';
 
@@ -16,6 +32,8 @@ interface ArchivoVerificado {
   hash: string;
   tamano: bigint;
   mtime: Date;
+  contenido: Buffer;
+  nombre: string;
 }
 
 interface MapasSincronizacion {
@@ -187,19 +205,34 @@ export class SyncService {
     }
 
     this.ejecutando = true;
-    const ruta = process.env.EXCEL_PATH ?? EXCEL_POR_DEFECTO;
+    const config = leerConfigSharepoint();
+    const configRest = leerConfigSharepointRest();
+    const usarGraph = configuracionLecturaValida(config);
+    const usarRest = !usarGraph && configuracionRestValida(configRest);
+    const usarSharepoint = usarGraph || usarRest;
+    const ruta = usarGraph
+      ? identificadorArchivo(config)
+      : usarRest
+        ? identificadorArchivoRest(configRest)
+        : (process.env.EXCEL_PATH ?? EXCEL_POR_DEFECTO);
     let hash = 'desconocido';
+    let nombreArchivo = basename(ruta);
 
     try {
-      const archivo = await this.verificarArchivo(ruta);
+      const archivo = usarGraph
+        ? await this.verificarArchivoSharepoint(config)
+        : usarRest
+          ? await this.verificarArchivoSharepointRest(configRest)
+          : await this.verificarArchivo(ruta);
       if (!archivo) {
-        hash = await this.hashSeguro(ruta);
+        hash = usarSharepoint ? 'desconocido' : await this.hashSeguro(ruta);
         await this.registrarFallo(ruta, hash, 'Archivo ausente, bloqueado o inestable');
         return;
       }
       hash = archivo.hash;
+      nombreArchivo = archivo.nombre;
 
-      const lectura = await leerExcel(ruta);
+      const lectura = await leerExcel(archivo.contenido);
       this.logger.log(
         `Excel leído: ${lectura.hojasLeidas.length} hojas, ${lectura.filasLeidas} filas, ${lectura.revisiones.length} revisiones detectadas`,
       );
@@ -370,7 +403,9 @@ export class SyncService {
               filasVersionadas: contadores.versionadas,
               duplicadosDetectados: duplicados,
               revisionesCreadas: revisionesNuevas,
-              mensaje: `Sincronización completada desde ${basename(ruta)}`,
+              mensaje: `Sincronización completada desde ${nombreArchivo}${
+                usarSharepoint ? ' (SharePoint)' : ''
+              }`,
             },
           });
 
@@ -435,6 +470,66 @@ export class SyncService {
       hash: hashUno,
       tamano: BigInt(segundo.size),
       mtime: segundo.mtime,
+      contenido: bufferDos,
+      nombre: basename(ruta),
+    };
+  }
+
+  private async verificarArchivoSharepoint(
+    config: ConfigSharepoint,
+  ): Promise<ArchivoVerificado | null> {
+    const token = await adquirirToken(config);
+    const primero = await obtenerMetadatos(config, token);
+    if (primero.tamano <= BigInt(0)) return null;
+
+    const contenido = await descargarArchivo(config, token);
+    if (contenido.length < 1024) return null;
+    const hash = createHash('sha256').update(contenido).digest('hex');
+
+    await new Promise((resolver) => setTimeout(resolver, 250));
+    const segundo = await obtenerMetadatos(config, await adquirirToken(config));
+    if (
+      segundo.tamano !== primero.tamano ||
+      segundo.modificado.getTime() !== primero.modificado.getTime()
+    ) {
+      return null;
+    }
+
+    return {
+      hash,
+      tamano: segundo.tamano,
+      mtime: segundo.modificado,
+      contenido,
+      nombre: primero.nombre,
+    };
+  }
+
+  private async verificarArchivoSharepointRest(
+    config: ConfigSharepointRest,
+  ): Promise<ArchivoVerificado | null> {
+    const token = await adquirirTokenRest(config);
+    const primero = await obtenerMetadatosRest(config, token);
+    if (primero.tamano <= BigInt(0)) return null;
+
+    const contenido = await descargarArchivoRest(config, token);
+    if (contenido.length < 1024) return null;
+    const hash = createHash('sha256').update(contenido).digest('hex');
+
+    await new Promise((resolver) => setTimeout(resolver, 250));
+    const segundo = await obtenerMetadatosRest(config, await adquirirTokenRest(config));
+    if (
+      segundo.tamano !== primero.tamano ||
+      segundo.modificado.getTime() !== primero.modificado.getTime()
+    ) {
+      return null;
+    }
+
+    return {
+      hash,
+      tamano: segundo.tamano,
+      mtime: segundo.modificado,
+      contenido,
+      nombre: primero.nombre,
     };
   }
 

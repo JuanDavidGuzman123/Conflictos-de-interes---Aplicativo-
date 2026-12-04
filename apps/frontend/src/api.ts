@@ -1,18 +1,25 @@
 import type {
   CalidadResumen,
+  ClasificarPersonaRequest,
   ComparativaSincronizacion,
   DeclaracionDetalle,
   EstadoDeclaracion,
   EstadoRevision,
+  EstructuraGerenciaDetalle,
+  EstructuraOrganizacionalResumen,
   FiltroEstadoPersona,
   HistorialItem,
   HistorialRevisionDetalle,
   HojaOrigen,
   LoginRequest,
+  OpcionesOrganizacion,
   OrdenPersonas,
   PersonaDetalle,
+  PersonaOrganizacionalResumen,
   PrioridadRevision,
+  ReclasificacionResultado,
   RevisionDetalle,
+  SharePointEstado,
   SincronizacionDetalle,
   TipoRevision,
   UsuarioAutenticado,
@@ -143,6 +150,29 @@ export const api = {
       { method: 'POST' },
     ),
   calidad: () => request<CalidadResumen>('/calidad'),
+  organizacion: {
+    resumen: () => request<EstructuraOrganizacionalResumen>('/organizacion/resumen'),
+    opciones: () => request<OpcionesOrganizacion>('/organizacion/opciones'),
+    gerencia: (codigo: string) =>
+      request<EstructuraGerenciaDetalle>(`/organizacion/gerencias/${encodeURIComponent(codigo)}`),
+    personas: (params: {
+      skip?: number;
+      take?: number;
+      q?: string;
+      gerencia?: string;
+      unidad?: string;
+      estado?: 'ASIGNADA' | 'PENDIENTE';
+    } = {}) => request<PersonaOrganizacionalResumen[]>(`/organizacion/personas${construirQuery(params)}`),
+    clasificar: (id: string, dto: ClasificarPersonaRequest) =>
+      request<PersonaOrganizacionalResumen>(
+        `/organizacion/personas/${encodeURIComponent(id)}/clasificacion`,
+        { method: 'PATCH', body: JSON.stringify(dto) },
+      ),
+    reclasificar: () =>
+      request<ReclasificacionResultado>('/organizacion/reclasificar', { method: 'POST' }),
+  },
+  sharepointEstado: () => request<SharePointEstado>('/sharepoint/estado'),
+  sharepointConsentir: () => request<{ url: string }>('/sharepoint/consentir'),
 };
 
 export type { Health };

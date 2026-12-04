@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
+  ClipboardCheck,
   FileDown,
   FileSpreadsheet,
   FileText,
@@ -65,6 +66,9 @@ export function FichaPersona({
   }, [personaId]);
 
   const declaraciones = persona?.declaraciones ?? [];
+  const pendientesRevision = declaraciones.filter(
+    (declaracion) => declaracion.estadoDeclaracion === 'PENDIENTE_REVISION',
+  ).length;
   const relaciones = useMemo(
     () =>
       Array.from(
@@ -197,7 +201,13 @@ export function FichaPersona({
                 </div>
               </div>
 
-              <dl className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="mt-6 flex flex-wrap items-end justify-between gap-2">
+                <h3 className="text-sm font-semibold text-stone-800">Datos de identificación</h3>
+                <p className="text-xs text-stone-400">
+                  La cédula normalizada se usa para consolidar la ficha.
+                </p>
+              </div>
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-xl border border-stone-100 bg-stone-50/60 p-3">
                   <dt className="text-xs text-stone-500">Cédula normalizada</dt>
                   <dd className="mt-1 font-mono text-sm text-stone-900">
@@ -274,13 +284,20 @@ export function FichaPersona({
             </div>
           </section>
 
-          <section className="grid gap-4 sm:grid-cols-2">
+          <section className="grid gap-4 sm:grid-cols-3">
             <StatCard
               etiqueta="Declaraciones"
               valor={formatearNumero(persona.declaraciones?.length ?? 0)}
               icono={FileSpreadsheet}
               tono="principal"
               detalle="Filas asociadas a la ficha"
+            />
+            <StatCard
+              etiqueta="Pendientes de revisión"
+              valor={formatearNumero(pendientesRevision)}
+              icono={ClipboardCheck}
+              tono={pendientesRevision > 0 ? 'ambar' : 'verde'}
+              detalle="Casos que requieren criterio humano"
             />
             <StatCard
               etiqueta="Categorías"

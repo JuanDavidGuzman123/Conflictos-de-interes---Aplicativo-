@@ -8,6 +8,8 @@ import { RevisionesModule } from './revisiones/revisiones.module';
 import { SincronizacionModule } from './sincronizacion/sincronizacion.module';
 import { ExportacionesModule } from './exportaciones/exportaciones.module';
 import { CalidadModule } from './calidad/calidad.module';
+import { OrganizacionModule } from './organizacion/organizacion.module';
+import { SharepointModule } from './sharepoint/sharepoint.module';
 
 @Module({
   imports: [
@@ -20,6 +22,8 @@ import { CalidadModule } from './calidad/calidad.module';
     SincronizacionModule,
     ExportacionesModule,
     CalidadModule,
+    OrganizacionModule,
+    SharepointModule,
   ],
 })
 export class AppModule {}

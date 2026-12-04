@@ -6,6 +6,17 @@ import { ExportacionesService } from './exportaciones.service';
 export class ExportacionesController {
   constructor(private readonly exportaciones: ExportacionesService) {}
 
+  @Get('organizacion/gerencias.xlsx')
+  async excelReporteOrganizacion(@Res() respuesta: Response): Promise<void> {
+    const archivo = await this.exportaciones.excelReporteOrganizacion();
+    respuesta.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${archivo.nombre}"`,
+      'Content-Length': String(archivo.buffer.length),
+    });
+    respuesta.send(archivo.buffer);
+  }
+
   @Get('personas/:id/excel')
   async excelPersona(@Param('id') id: string, @Res() respuesta: Response): Promise<void> {
     const archivo = await this.exportaciones.excelPersona(id);

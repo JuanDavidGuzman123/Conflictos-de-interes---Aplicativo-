@@ -771,9 +771,12 @@ function detectarActivosRetirados(filas: FilaLeida[], revisiones: RevisionDetect
   }
 }
 
-export async function leerExcel(ruta: string): Promise<ResultadoLectura> {
+export async function leerExcel(origen: string | Buffer): Promise<ResultadoLectura> {
   const libro = new ExcelJS.Workbook();
-  await libro.xlsx.readFile(ruta);
+  if (Buffer.isBuffer(origen)) {
+    await libro.xlsx.load(origen as unknown as Parameters<typeof libro.xlsx.load>[0]);
+  }
+  else await libro.xlsx.readFile(origen);
 
   const filas: FilaLeida[] = [];
   const revisiones: RevisionDetectada[] = [];

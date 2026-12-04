@@ -11,6 +11,9 @@ test('ingreso y navegación principal', async ({ page }) => {
 
   await expect(page.getByRole('heading', { name: /^Inicio,/ })).toBeVisible();
 
+  await page.locator('nav').getByRole('button', { name: 'Gerencias' }).click();
+  await expect(page.getByRole('heading', { name: 'Gerencias y áreas' })).toBeVisible();
+
   await page.locator('nav').getByRole('button', { name: 'Personas' }).click();
   await expect(page.getByRole('heading', { name: 'Personas' }).first()).toBeVisible();
 

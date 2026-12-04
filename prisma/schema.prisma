@@ -64,6 +64,21 @@ enum RolUsuario {
   ADMINISTRADOR
 }
 
+enum TipoUnidadOrganizacional {
+  GERENCIA
+  AREA
+}
+
+enum EstadoClasificacionOrganizacional {
+  ASIGNADA
+  PENDIENTE
+}
+
+enum FuenteClasificacionOrganizacional {
+  AUTOMATICA
+  ADMINISTRATIVA
+}
+
 enum EventoAutenticacionTipo {
   LOGIN_EXITOSO
   LOGIN_FALLIDO
@@ -98,15 +113,15 @@ model Sesion {
 }
 
 model EventoAutenticacion {
-  id        String                   @id @default(cuid())
+  id        String                  @id @default(cuid())
   tipo      EventoAutenticacionTipo
   email     String
   ip        String?
   userAgent String?
   detalle   String?
   usuarioId String?
-  usuario   Usuario?                 @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  creadoEn  DateTime                 @default(now())
+  usuario   Usuario?                @relation(fields: [usuarioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  creadoEn  DateTime                @default(now())
 
   @@index([email, creadoEn])
   @@index([tipo, creadoEn])
@@ -127,9 +142,10 @@ model Persona {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
 
-  declaraciones Declaracion[]
-  revisiones    Revision[]
-  auditorias    Auditoria[]
+  declaraciones                Declaracion[]
+  revisiones                   Revision[]
+  auditorias                   Auditoria[]
+  asignacionesOrganizacionales AsignacionOrganizacionalPersona[]
 
   @@index([cedulaNormalizada])
   @@index([nombreCanonical])
@@ -208,10 +224,10 @@ model VersionDeclaracion {
 }
 
 model Revision {
-  id               String          @id @default(cuid())
-  claveRevision    String          @unique
+  id               String            @id @default(cuid())
+  claveRevision    String            @unique
   tipoRevision     TipoRevision
-  estado           EstadoRevision  @default(PENDIENTE)
+  estado           EstadoRevision    @default(PENDIENTE)
   prioridad        PrioridadRevision @default(MEDIA)
   asignadoA        String?
   hojaOrigen       HojaOrigen?
@@ -219,11 +235,11 @@ model Revision {
   cedulaDetectada  String?
   codigoDetectado  String?
   personaId        String?
-  persona          Persona?        @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  persona          Persona?          @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   declaracionId    String?
-  declaracion      Declaracion?    @relation(fields: [declaracionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  declaracion      Declaracion?      @relation(fields: [declaracionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   sincronizacionId String?
-  sincronizacion   Sincronizacion? @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sincronizacion   Sincronizacion?   @relation(fields: [sincronizacionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   motivo            String
   datosCrudos       Json
@@ -305,4 +321,77 @@ model Auditoria {
   @@index([sincronizacionId])
   @@index([personaId])
   @@index([declaracionId])
+}
+
+model UnidadOrganizacional {
+  id        String                   @id @default(cuid())
+  codigo    String                   @unique
+  nombre    String
+  tipo      TipoUnidadOrganizacional
+  padreId   String?
+  padre     UnidadOrganizacional?    @relation("JerarquiaOrganizacional", fields: [padreId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  hijos     UnidadOrganizacional[]   @relation("JerarquiaOrganizacional")
+  orden     Int                      @default(0)
+  activa    Boolean                  @default(true)
+  createdAt DateTime                 @default(now())
+  updatedAt DateTime                 @updatedAt
+
+  cargos       CargoOrganizacional[]
+  asignaciones AsignacionOrganizacionalPersona[]
+
+  @@index([padreId, orden])
+  @@index([tipo, orden])
+}
+
+model CargoOrganizacional {
+  id                String                @id @default(cuid())
+  nombre            String
+  nombreNormalizado String                @unique
+  unidadId          String?
+  unidad            UnidadOrganizacional? @relation(fields: [unidadId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  activo            Boolean               @default(true)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  alias        CargoAlias[]
+  asignaciones AsignacionOrganizacionalPersona[]
+
+  @@index([unidadId])
+}
+
+model CargoAlias {
+  id               String              @id @default(cuid())
+  alias            String
+  aliasNormalizado String              @unique
+  cargoId          String
+  cargo            CargoOrganizacional @relation(fields: [cargoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  createdAt        DateTime            @default(now())
+
+  @@index([cargoId])
+}
+
+model AsignacionOrganizacionalPersona {
+  id             String                            @id @default(cuid())
+  personaId      String
+  persona        Persona                           @relation(fields: [personaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  unidadId       String?
+  unidad         UnidadOrganizacional?             @relation(fields: [unidadId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  cargoId        String?
+  cargo          CargoOrganizacional?              @relation(fields: [cargoId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  estado         EstadoClasificacionOrganizacional @default(PENDIENTE)
+  fuente         FuenteClasificacionOrganizacional @default(AUTOMATICA)
+  confianza      Int                               @default(0)
+  motivo         String?
+  cargoDetectado String?
+  vigente        Boolean                           @default(true)
+  vigenteDesde   DateTime                          @default(now())
+  vigenteHasta   DateTime?
+  clasificadoPor String?
+  createdAt      DateTime                          @default(now())
+  updatedAt      DateTime                          @updatedAt
+
+  @@index([personaId, vigente])
+  @@index([unidadId, vigente])
+  @@index([estado, vigente])
+  @@index([fuente])
 }

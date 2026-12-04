@@ -313,6 +313,95 @@ export interface CalidadResumen {
   revisionesPorTipo: Array<{ tipo: TipoRevision; total: number }>;
 }
 
+export type TipoUnidadOrganizacional = 'GERENCIA' | 'AREA';
+
+export type EstadoClasificacionOrganizacional = 'ASIGNADA' | 'PENDIENTE';
+
+export type FuenteClasificacionOrganizacional = 'AUTOMATICA' | 'ADMINISTRATIVA';
+
+export interface UnidadOrganizacionalResumen {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoUnidadOrganizacional;
+  padreCodigo: string | null;
+  personas: number;
+  declaraciones: number;
+}
+
+export interface EstructuraOrganizacionalResumen {
+  generadoEn: string;
+  totales: {
+    personas: number;
+    declaraciones: number;
+    personasAsignadas: number;
+    personasPendientes: number;
+    declaracionesAsignadas: number;
+    declaracionesPendientes: number;
+    cobertura: number;
+  };
+  gerencias: UnidadOrganizacionalResumen[];
+}
+
+export interface EstructuraGerenciaDetalle {
+  gerencia: UnidadOrganizacionalResumen;
+  areas: UnidadOrganizacionalResumen[];
+}
+
+export interface UnidadAsignadaResumen {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoUnidadOrganizacional;
+}
+
+export interface AsignacionOrganizacionalResumen {
+  id: string;
+  estado: EstadoClasificacionOrganizacional;
+  fuente: FuenteClasificacionOrganizacional;
+  confianza: number;
+  motivo: string | null;
+  cargoDetectado: string | null;
+  unidad: UnidadAsignadaResumen | null;
+  gerencia: UnidadAsignadaResumen | null;
+}
+
+export interface PersonaOrganizacionalResumen {
+  id: string;
+  cedulaNormalizada: string | null;
+  nombreCanonical: string | null;
+  categoriaOrigen: HojaOrigen[];
+  vistoEnUltimaSync: boolean;
+  asignacion: AsignacionOrganizacionalResumen | null;
+}
+
+export interface OpcionUnidadOrganizacional {
+  id: string;
+  codigo: string;
+  nombre: string;
+  tipo: TipoUnidadOrganizacional;
+  padreCodigo: string | null;
+  gerenciaCodigo: string;
+  gerenciaNombre: string;
+}
+
+export interface OpcionesOrganizacion {
+  unidades: OpcionUnidadOrganizacional[];
+}
+
+export interface ClasificarPersonaRequest {
+  unidadId?: string | null;
+  unidadCodigo?: string | null;
+  motivo?: string;
+  cargo?: string;
+}
+
+export interface ReclasificacionResultado {
+  personas: number;
+  asignadas: number;
+  pendientes: number;
+}
+
 export const HOJAS_PERSONAS: readonly HojaOrigen[] = [
   'ADM_ACTIVOS',
   'ADM_RETIRADOS',
@@ -388,4 +477,32 @@ export function computeHashContenido(value: unknown): string {
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export type SharePointConsentimiento =
+  | 'NO_CONFIGURADO'
+  | 'PENDIENTE'
+  | 'ACTIVO'
+  | 'ERROR';
+
+export interface SharePointEstado {
+  habilitado: boolean;
+  origen: 'sharepoint' | 'sharepoint-rest' | 'archivo-local';
+  tenantId: string | null;
+  clientId: string | null;
+  clientSecretConfigurado: boolean;
+  redirectUri: string | null;
+  siteId: string | null;
+  driveId: string | null;
+  filePath: string | null;
+  itemId: string | null;
+  permisosSolicitados: string[];
+  consentimiento: SharePointConsentimiento;
+  detalle: string | null;
+  urlConsentimiento: string | null;
+  archivo: {
+    nombre: string;
+    tamano: number | null;
+    modificado: string | null;
+  } | null;
 }

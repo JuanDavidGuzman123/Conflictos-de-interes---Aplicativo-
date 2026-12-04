@@ -6,6 +6,7 @@ import {
   House,
   Loader2,
   LogOut,
+  Network,
   RefreshCw,
   ShieldCheck,
   Users,
@@ -14,20 +15,24 @@ import type { LucideIcon } from 'lucide-react';
 import type { UsuarioAutenticado } from '@conflictos/shared';
 import { api } from './api';
 import { Calidad } from './views/Calidad';
+import { EstructuraOrganizacional } from './views/EstructuraOrganizacional';
 import { FichaPersona } from './views/FichaPersona';
 import { Inicio } from './views/Inicio';
 import { Login } from './views/Login';
 import { Personas } from './views/Personas';
 import { Revisiones } from './views/Revisiones';
+import { Sharepoint } from './views/Sharepoint';
 import { Sincronizacion } from './views/Sincronizacion';
 
 type Vista =
   | 'inicio'
+  | 'organizacion'
   | 'personas'
   | 'ficha'
   | 'revisiones'
   | 'sincronizacion'
-  | 'calidad';
+  | 'calidad'
+  | 'sharepoint';
 
 type ApiEstado = 'conectada' | 'sin conexión' | 'verificando';
 
@@ -39,24 +44,71 @@ interface Navegacion {
 interface OpcionNav {
   vista: Vista;
   etiqueta: string;
+  descripcion: string;
   icono: LucideIcon;
 }
 
-const OPCIONES: OpcionNav[] = [
-  { vista: 'inicio', etiqueta: 'Inicio', icono: House },
-  { vista: 'personas', etiqueta: 'Personas', icono: Users },
-  { vista: 'revisiones', etiqueta: 'Bandeja de revisión', icono: ClipboardCheck },
-  { vista: 'sincronizacion', etiqueta: 'Sincronización', icono: RefreshCw },
-  { vista: 'calidad', etiqueta: 'Calidad de datos', icono: ShieldCheck },
+interface GrupoNav {
+  titulo: string;
+  opciones: OpcionNav[];
+}
+
+const GRUPOS: GrupoNav[] = [
+  {
+    titulo: 'Trabajo diario',
+    opciones: [
+      { vista: 'inicio', etiqueta: 'Inicio', descripcion: 'Resumen y accesos', icono: House },
+      {
+        vista: 'organizacion',
+        etiqueta: 'Gerencias',
+        descripcion: 'Gerencias, áreas y cobertura',
+        icono: Network,
+      },
+      { vista: 'personas', etiqueta: 'Personas', descripcion: 'Buscar y consultar fichas', icono: Users },
+      {
+        vista: 'revisiones',
+        etiqueta: 'Bandeja de revisión',
+        descripcion: 'Resolver casos pendientes',
+        icono: ClipboardCheck,
+      },
+    ],
+  },
+  {
+    titulo: 'Datos y configuración',
+    opciones: [
+      {
+        vista: 'sincronizacion',
+        etiqueta: 'Sincronización',
+        descripcion: 'Ejecuciones y errores',
+        icono: RefreshCw,
+      },
+      { vista: 'calidad', etiqueta: 'Calidad de datos', descripcion: 'Duplicados y cobertura', icono: ShieldCheck },
+    ],
+  },
 ];
+
+const OPCIONES = GRUPOS.flatMap((grupo) => grupo.opciones);
 
 const TITULOS: Record<Vista, string> = {
   inicio: 'Inicio',
+  organizacion: 'Gerencias',
   personas: 'Personas',
   ficha: 'Perfil de la persona',
   revisiones: 'Bandeja de revisión',
   sincronizacion: 'Sincronización',
   calidad: 'Calidad de datos',
+  sharepoint: 'Conexión SharePoint',
+};
+
+const DESCRIPCIONES: Record<Vista, string> = {
+  inicio: 'Accesos principales y ruta recomendada para operar el sistema.',
+  organizacion: 'Distribución real por gerencias, áreas, personas y declaraciones.',
+  personas: 'Consulta la ficha consolidada de cada persona y todas sus declaraciones.',
+  ficha: 'Datos de identificación, estado, declaraciones e historial de la persona.',
+  revisiones: 'Revisa casos ambiguos, asígnalos y registra la decisión tomada.',
+  sincronizacion: 'Controla la carga del Excel, compara ejecuciones y revisa errores.',
+  calidad: 'Identifica datos incompletos, duplicados y cobertura por hoja.',
+  sharepoint: 'Verifica la conexión con el archivo remoto y los permisos de Microsoft.',
 };
 
 const ESTADO_API: Record<ApiEstado, string> = {
@@ -64,6 +116,42 @@ const ESTADO_API: Record<ApiEstado, string> = {
   'sin conexión': 'bg-red-500',
   verificando: 'bg-amber-400',
 };
+
+function BotonNav({
+  opcion,
+  activa,
+  onClick,
+}: {
+  opcion: OpcionNav;
+  activa: boolean;
+  onClick: () => void;
+}) {
+  const Icono = opcion.icono;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={activa ? 'page' : undefined}
+      className={`group relative flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition lg:w-full ${
+        activa
+          ? 'bg-emerald-50 text-emerald-800'
+          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
+      }`}
+    >
+      {activa ? <span className="absolute inset-y-2 left-0 hidden w-1 rounded-full bg-emerald-500 lg:block" /> : null}
+      <Icono
+        size={18}
+        className={activa ? 'text-emerald-700' : 'text-stone-400 group-hover:text-stone-600'}
+      />
+      <span className="min-w-0">
+        <span className="block truncate">{opcion.etiqueta}</span>
+        <span className="mt-0.5 hidden truncate text-[11px] font-normal text-stone-400 lg:block">
+          {opcion.descripcion}
+        </span>
+      </span>
+    </button>
+  );
+}
 
 export default function App() {
   const [navegacion, setNavegacion] = useState<Navegacion>({ vista: 'inicio' });
@@ -145,6 +233,8 @@ export default function App() {
     switch (navegacion.vista) {
       case 'inicio':
         return <Inicio nombre={usuario?.nombre ?? 'Administrador'} onIr={ir} />;
+      case 'organizacion':
+        return <EstructuraOrganizacional onSeleccionarPersona={verFicha} />;
       case 'personas':
         return <Personas onSeleccionar={verFicha} />;
       case 'ficha':
@@ -159,6 +249,8 @@ export default function App() {
         return <Sincronizacion />;
       case 'calidad':
         return <Calidad />;
+      case 'sharepoint':
+        return <Sharepoint />;
     }
   }
 
@@ -175,39 +267,38 @@ export default function App() {
           </div>
         </div>
 
-        <div className="border-y border-stone-100 px-3 py-3 lg:border-y-0">
-          <p className="hidden px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-400 lg:block">
-            Navegación
-          </p>
-          <nav className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
-            {OPCIONES.map((opcion) => {
-              const Icono = opcion.icono;
-              const activa = vistaActiva() === opcion.vista;
-              return (
-                <button
-                  key={opcion.vista}
-                  type="button"
-                  onClick={() => ir(opcion.vista)}
-                  aria-current={activa ? 'page' : undefined}
-                  className={`group relative flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition lg:w-full ${
-                    activa
-                      ? 'bg-emerald-50 text-emerald-800'
-                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900'
-                  }`}
-                >
-                  {activa ? (
-                    <span className="absolute inset-y-2 left-0 hidden w-1 rounded-full bg-emerald-500 lg:block" />
-                  ) : null}
-                  <Icono
-                    size={18}
-                    className={activa ? 'text-emerald-700' : 'text-stone-400 group-hover:text-stone-600'}
-                  />
-                  <span>{opcion.etiqueta}</span>
-                </button>
-              );
-            })}
+        <div className="border-y border-stone-100 px-3 py-3 lg:hidden">
+          <nav className="flex gap-1 overflow-x-auto pb-1" aria-label="Navegación principal">
+            {OPCIONES.map((opcion) => (
+              <BotonNav
+                key={opcion.vista}
+                opcion={opcion}
+                activa={vistaActiva() === opcion.vista}
+                onClick={() => ir(opcion.vista)}
+              />
+            ))}
           </nav>
         </div>
+
+        <nav className="hidden border-t border-stone-100 px-3 py-4 lg:flex lg:flex-1 lg:flex-col" aria-label="Navegación principal">
+          {GRUPOS.map((grupo) => (
+            <div key={grupo.titulo} className="mb-5 last:mb-0">
+              <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-stone-400">
+                {grupo.titulo}
+              </p>
+              <div className="space-y-1">
+                {grupo.opciones.map((opcion) => (
+                  <BotonNav
+                    key={opcion.vista}
+                    opcion={opcion}
+                    activa={vistaActiva() === opcion.vista}
+                    onClick={() => ir(opcion.vista)}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </nav>
 
         <div className="mt-auto hidden p-5 lg:block">
           <div className="rounded-xl border border-stone-200 bg-stone-50/80 p-3">
@@ -236,6 +327,9 @@ export default function App() {
               <h1 className="mt-1 text-xl font-bold tracking-tight text-stone-900 sm:text-2xl">
                 {TITULOS[navegacion.vista]}
               </h1>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-stone-500">
+                {DESCRIPCIONES[navegacion.vista]}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-2 rounded-full border border-stone-200 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 shadow-sm">
@@ -261,7 +355,7 @@ export default function App() {
             </div>
           </div>
         </header>
-        <div className="p-4 sm:p-6 lg:p-8">{contenido()}</div>
+        <div className="mx-auto max-w-[1500px] p-4 sm:p-6 lg:p-8">{contenido()}</div>
       </main>
     </div>
   );
